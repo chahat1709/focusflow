@@ -1,0 +1,58 @@
+{
+  "files": {
+    "code": [
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\dashboard_therapeutic.js",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\vite.config.ts",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\public\\assets\\libs\\chart.min.js",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\public\\assets\\libs\\tailwind.js",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\public\\assets\\libs\\three.min.js",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\build.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\lib.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\main.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\screen_tracker.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\database\\mod.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\database\\schema.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\database\\sync.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\dsp\\artifacts.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\dsp\\features.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\dsp\\filters.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\dsp\\mod.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\dsp\\nlms.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\dsp\\sleep_pipeline.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\hardware\\mod.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\hardware\\muse.rs",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\src\\hardware\\openbci.rs"
+    ],
+    "document": [
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\AGENTS.md",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\implementation_plan.md",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\README.md"
+    ],
+    "paper": [],
+    "image": [
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\public\\tauri.svg",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\public\\vite.svg",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\128x128.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\128x128@2x.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\32x32.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\icon.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\Square107x107Logo.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\Square142x142Logo.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\Square150x150Logo.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\Square284x284Logo.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\Square30x30Logo.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\Square310x310Logo.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\Square44x44Logo.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\Square71x71Logo.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\Square89x89Logo.png",
+      "C:\\Users\\chaha\\OneDrive\\Pictures\\Predator\\muse 2 phase 1 - Copy (2)\\FocusFlow_V3\\src-tauri\\icons\\StoreLogo.png"
+    ],
+    "video": []
+  },
+  "total_files": 40,
+  "total_words": 56215,
+  "needs_graph": true,
+  "warning": null,
+  "skipped_sensitive": [],
+  "graphifyignore_patterns": 12
+}
