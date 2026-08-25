@@ -101,16 +101,35 @@ pub fn compute_tbr(theta_power: f64, beta_power: f64, emg_detected: bool) -> f64
     }
 }
 
-/// Convert TBR to focus metric via Z-score normalization.
-/// Z ∈ [-2, +6] SD → Focus ∈ [0, 0.95].
+/// Convert TBR to a focus metric via Z-score normalization.
+///
+/// Sign convention (IMPORTANT — this was buggy in an earlier version):
+///   TBR = theta_power / beta_power.
+///   When you're FOCUSED, beta rises and theta drops → TBR goes DOWN.
+///   When you're DISTRACTED/DAYDREAMING, theta rises → TBR goes UP.
+///   So "good focus" = TBR BELOW its own baseline mean.
+///
+/// We therefore compute the engagement z-score as:
+///   z = (mean - TBR) / std     (positive = more engaged than baseline)
+///
+/// Mapping:
+///   z = -2 (TBR = mean + 2σ, very distracted) → ~5% focus
+///   z =  0 (at baseline)                       → 50% focus
+///   z = +2 (TBR = mean - 2σ, strongly focused) → ~95% focus
+///
+/// Each standard deviation of improvement moves focus by ~22 percentage points.
 pub fn tbr_to_focus(raw_ratio: f64, baseline_mean: f64, baseline_std: f64) -> f64 {
     if baseline_std < 0.001 {
         return 0.0;
     }
-    let z = (raw_ratio - baseline_mean) / baseline_std;
-    // Z=0 → 25% (baseline), Z=+2 → 50%, Z=+4 → 75%, Z=+6 → 95%
-    let focus = (z + 2.0) / 8.0;
-    focus.clamp(0.0, 0.95)
+    if raw_ratio <= 0.0 {
+        return 0.0; // EMG-invalidated chunk → 0%
+    }
+    // Engagement z-score: positive = focused
+    let z = (baseline_mean - raw_ratio) / baseline_std;
+    // Map z ∈ [-2, +2] → focus ∈ [0.05, 0.95] linearly
+    let focus = 0.5 + z * 0.225;
+    focus.clamp(0.05, 0.95)
 }
 
 // ── Unit Tests ─────────────────────────────────────────────────
@@ -145,8 +164,39 @@ mod tests {
     }
 
     #[test]
-    fn test_focus_metric_range() {
-        let focus = tbr_to_focus(0.5, 0.3, 0.1);
-        assert!(focus >= 0.0 && focus <= 0.95, "Focus should be in [0, 0.95]");
+    fn test_focus_metric_baseline_is_50pct() {
+        // At baseline (TBR == mean), focus should be ~50%
+        let focus = tbr_to_focus(1.5, 1.5, 0.5);
+        assert!((focus - 0.5).abs() < 0.01, "Baseline focus should be 0.5, got {}", focus);
+    }
+
+    #[test]
+    fn test_focus_metric_high_when_tbr_below_mean() {
+        // TBR below mean (beta dominant) = focused → should be high (>0.7)
+        let focus = tbr_to_focus(0.5, 1.5, 0.5); // z = (1.5-0.5)/0.5 = +2
+        assert!(focus > 0.8, "Low TBR (focused) should yield high focus %, got {}", focus);
+    }
+
+    #[test]
+    fn test_focus_metric_low_when_tbr_above_mean() {
+        // TBR above mean (theta dominant) = distracted → should be low (<0.3)
+        let focus = tbr_to_focus(2.5, 1.5, 0.5); // z = (1.5-2.5)/0.5 = -2
+        assert!(focus < 0.2, "High TBR (distracted) should yield low focus %, got {}", focus);
+    }
+
+    #[test]
+    fn test_focus_metric_stays_in_range() {
+        // Extreme values should be clamped within [0.05, 0.95]
+        let f_high = tbr_to_focus(0.01, 1.5, 0.5);
+        let f_low = tbr_to_focus(100.0, 1.5, 0.5);
+        assert!(f_high >= 0.05 && f_high <= 0.95, "Focus out of range: {}", f_high);
+        assert!(f_low >= 0.05 && f_low <= 0.95, "Focus out of range: {}", f_low);
+    }
+
+    #[test]
+    fn test_focus_metric_zero_when_emg_invalidates() {
+        // tbr_to_focus returns 0 when std is too small OR raw_ratio is 0
+        let focus = tbr_to_focus(0.0, 1.5, 0.5);
+        assert!(focus < 0.01, "Invalid TBR should yield ~0 focus, got {}", focus);
     }
 }

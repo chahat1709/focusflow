@@ -1,61 +1,93 @@
-# FocusFlow v3.1: Enterprise Technical Specification
+# FocusFlow V3 — Technical Reference
 
-## 1. Tech Stack & Architecture
-FocusFlow is engineered as a high-concurrency, low-latency neurofeedback infrastructure. It utilizes a hybrid asynchronous architecture to ensure real-time signal fidelity.
+This document describes the actual DSP pipeline and architecture as it is
+**implemented** in the codebase. It's a working reference, not a marketing
+sheet.
 
-*   **Core Backend**: Python 3.11+ leveraging `asyncio` and `aiohttp` for non-blocking I/O.
-*   **High-Performance Computing**: `NumPy` and `SciPy` for real-time vector mathematical operations.
-*   **Frontend Architecture**: High-speed Vanilla JavaScript (ES6) with hardware-accelerated CSS3 (GPU-composited layers).
-*   **Data Serialization**: Custom JSON-based protocol for low-overhead transmission of high-frequency data packets.
-*   **Hardware Layer**: `Bleak` (Bluetooth Low Energy) and `PyLSL` (Lab Streaming Layer) for educational-grade time synchronization.
+## 1. Data flow
 
----
+```
+Muse 2 (BLE @ 256 Hz, 4 ch, 12-bit ADC)
+   │  UUIDs 273e0003–0006 (TP9 / AF7 / AF8 / TP10)
+   ▼
+hardware/muse.rs  —  btleplug subscription, 20-byte packet parsing
+                     (12 samples/pkt × 0.488 µV/LSB, 12-bit centered at 2048)
+   │  mpsc::Sender<BrainChunk>
+   ▼
+dsp/mod.rs::SignalProcessor  —  per-sample, per-channel:
+   1. nlms::nlms_adaptive_kernel   (50/60 Hz adaptive notch, 6 harmonics)
+   2. filters::IirFilter × 2       (cascaded biquads → 4th-order bandpass 1–45 Hz)
+   3. Common Average Reference     (subtract mean across TP9/AF7/AF8/TP10)
+   4. Push into 1024-sample (4s) rolling VecDeque per channel
+   │  throttled to ~1 Hz (when AF7 has 256 new samples)
+   ▼
+features::welch_psd    —  Hann-windowed FFT (rustfft, nfft=1024 → 0.25 Hz bins)
+features::find_iaf     —  peak in 7–13 Hz (Individual Alpha Frequency)
+features::get_iaf_bands—  shifts δ/θ/α/β/γ boundaries around detected IAF
+features::band_power   —  integrates PSD over each band
+artifacts::detect_emg  —  cross-correlates 20–30 Hz β-high vs 40–100 Hz EMG
+artifacts::powerline_antenna_check  —  >60% 50/60 Hz energy → headband off
+artifacts::detect_blinks —  3× running std on AF7+AF8, EMA-adaptive threshold
+features::compute_tbr  —  θ/β ratio (0 if EMG)
+features::tbr_to_focus —  z = (mean − TBR)/std  →  [0.05, 0.95]
+   │
+   ▼
+DspSnapshot { focus_metric, band_powers, tbr, mind_state, emg_detected, headband_on, blink_count }
+   │  Tauri event "dsp-snapshot" (~1 Hz)
+   ▼
+React frontend (src/App.tsx → Monitor / Sensors / Settings)
+```
 
-## 2. Hardware Integration (Muse 2)
-The system employs an industrial-grade BLE stack to interface with the Interaxon Muse 2 hardware.
+## 2. Constants
 
-*   **GATT Protocol**: Direct subscription to EEG characteristic UUIDs, bypassing high-level OS wrappers to minimize jitter.
-*   **Stream Parsing**: Real-time bit-shifting and normalization of 12-bit raw EEG ADC values into microvolt (µV) units.
-*   **Frequency Band Extraction**: 
-    *   Dynamic Fourier Transform (DFT) windows.
-    *   **Bands**: Delta (1-4Hz), Theta (4-8Hz), Alpha (8-13Hz), Beta (13-30Hz), Gamma (30-100Hz).
-*   **Electrode Topology**: Real-time monitoring of TP9, AF7, AF8, and TP10 sites with a dedicated impedance Checksum.
+| Constant | Value | Notes |
+|---|---|---|
+| Sample rate | 256 Hz | Muse 2 native |
+| Channels | 4 | TP9, AF7, AF8, TP10 |
+| Bandpass | 1–45 Hz, 4th-order Butterworth | Two cascaded DF-II biquads/channel |
+| NLMS harmonics | 6 | Tracks fundamental + 5 overtones |
+| NLMS taps | 2 per harmonic | 12 total weights per channel |
+| NLMS mu (step size) | 0.1 | Stable convergence, no overshoot |
+| NLMS deriv threshold | 50 µV/sample | Freezes weights on large transients |
+| Death-lock timeout | 640 samples (2.5 s @ 256 Hz) | Force weight reset if frozen |
+| FFT size | 1024 | → 0.25 Hz frequency resolution |
+| Rolling window | 1024 samples (4 s) | Per channel |
+| Snapshot rate | ~1 Hz | Throttled by AF7 sample count |
+| Baseline calibration | 30 snapshots (~30 s) | Z-score mean/std computed once |
+| Sleep epoch | 7680 samples (30 s @ 256 Hz) | AASM standard |
 
----
+## 3. File map
 
-## 3. Core Logic & Algorithms
-The "Clinical Brain Engine" uses sophisticated DSP (Digital Signal Processing) to ensure the data is strictly scientific.
+See the project layout in `README.md`. Each Rust module has `#[cfg(test)]`
+unit tests; run them with `cargo test` inside `src-tauri/`.
 
-*   **Signal Conditioning**: 4th-order Butterworth Bandpass filter (1-45Hz) combined with a 50Hz Notch filter to eradicate DC offset and AC hum.
-*   **Common Average Reference (CAR)**: Advanced spatial filtering to eliminate global common-mode noise across the scalp.
-*   **Welch PSD Estimation**: Implements Hann Windowing with 50% overlap for superior Power Spectral Density estimation, reducing variance in focus metrics.
-*   **Focus Metric calculation**: A weighted spectral ratio algorithm—`Beta Power / (Alpha + Theta)`—normalized against a 10-second rolling Z-score baseline for individualized calibration.
+## 4. Known limitations (honest)
 
----
+- The Butterworth coefficients use an audio-EQ cookbook bandpass formula;
+  I have not yet verified them against `scipy.signal.butter` for exact
+  Butterworth roll-off. They work well enough for band limiting, but the
+  cutoff sharpness isn't a textbook Butterworth.
+- Welch's method is currently a single Hann-windowed FFT, not the full
+  overlapped/averaged periodogram. The full method reduces variance; mine
+  trades that for simplicity and speed.
+- Only Muse 2 is connected; the OpenBCI trait is scaffolded but the serial
+  parser isn't written.
+- The React frontend shows snapshots only (1 Hz), not raw EEG traces.
+- Sleep pipeline is implemented in Rust but not yet wired to a Tauri event.
+- SQLite writes are not connected yet — schema and record types exist.
 
-## 4. Custom Physics & Interactive Tools
-The system features specialized interactive modules designed to convert complex EEG data into intuitive mechanics.
+## 5. How to verify the math
 
-*   **Antigravity UI Mechanics**: A GPU-accelerated "floating" interface that uses linear interpolation (lerp) to map focus scores to vertical momentum. Higher neural focus translates directly to "upward lift" in the UI physics engine.
-*   **Glassmorphic Rendering**: Uses back-drop filters and glassmorphism to reduce visual cognitive load, allowing students to maintain focus without UI distraction.
-*   **Electrode Diagnostics**: A specialized anatomical UI tool that maps hardware impedance to 3D SVG coordinates, providing immediate feedback on sensor-to-skin connectivity.
+When I fix something, I compare against scipy:
 
----
+```python
+import numpy as np
+from scipy import signal
+# Compare b/a coefficients for 1-45 Hz @ 256 Hz:
+b, a = signal.butter(4, [1, 45], btype='bandpass', fs=256)
+print(b, a)
+```
 
-## 5. Current State of Completion (100% Functional)
-*   ✅ **Educational-Grade DSP Pipeline**: CAR, Spike Rejection, and Butterworth filtering.
-*   ✅ **Blink-Proof Logic**: Automatic masking of EOG (Eye) artifacts from PSD math.
-*   ✅ **Live Dashboard**: Real-time 4-channel EEG plotting and Focus-over-time trends.
-*   ✅ **School Management UI**: Hierarchical roster management (Schools/Classes/Students).
-*   ✅ **Native Compilation**: Fully functional `.exe` distribution for standalone Windows usage.
-
----
-
-## 6. Missing Elements (Phase 4 Components)
-To maintain the current project's standalone integrity, the following enterprise cloud components are planned for subsequent phases:
-
-*   **Master Admin Web Portal**: Currently, data is managed locally. A centralized, browser-based Next.js portal for remote multi-school administration is **NOT** implemented in this code.
-*   **Cloud API (Public Layer)**: While the app has internal connectivity hooks, the public-facing authenticated REST API for external third-party integrations is pending.
-
----
-**Technical Authorization**: Antigravity Precision Engineering 🦾🧠
+I then plot the frequency response with `signal.freqz` and compare against
+the Rust implementation on synthetic sine waves (10 Hz alpha should pass,
+0.5 Hz drift and 50 Hz hum should be attenuated).
