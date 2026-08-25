@@ -1,0 +1,26 @@
+# ─────────────────────────────────────────────
+#  FocusFlow V2 (Python) — Runtime Dependencies
+#  Install: pip install -r requirements.txt
+#
+#  Note: V3 (Rust/Tauri rewrite) is in FocusFlow_V3/
+#  and does NOT use these Python packages.
+# ─────────────────────────────────────────────
+
+# ── Core runtime (required) ──
+aiohttp>=3.8.0        # Async HTTP server for SSE dashboard
+numpy>=1.21.0         # Vector math for DSP
+bleak>=0.20.0         # Cross-platform BLE for direct Muse connection
+supabase>=2.0.0       # Supabase cloud sync (optional credentials in .env)
+
+# ── DSP acceleration (recommended) ──
+# scipy is used if available; falls back to numpy-only if missing
+scipy>=1.10.0
+# numba JIT-compiles the NLMS kernel for near-C speed; falls back to pure Python
+numba>=0.64.0
+llvmlite>=0.46.0
+
+# ── Optional backends / features ──
+# pylsl lets you use BlueMuse or other LSL sources as an alternative to direct BLE
+pylsl>=1.16.0
+# fpdf2 generates PDF clinical reports in reporting.py
+fpdf2>=2.7.0

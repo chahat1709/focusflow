@@ -32,9 +32,11 @@ node_modules/
 Thumbs.db
 .DS_Store
 
-# Logs & debug output
+# Logs & debug output (scoped to specific patterns)
 *.log
-*.txt
+test_out.txt
+test_results.txt
+ble_test_result.txt
 
 # Scratch files (not part of the project)
 analyze_predator.py
