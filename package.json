@@ -1,24 +1,15 @@
 {
-  "name": "focusflow-dashboard",
-  "version": "1.0.0",
-  "description": "Futuristic Student Focus Dashboard with AI Robot Mascot",
-  "main": "serve_app.py",
+  "name": "focusflow-v2-legacy",
+  "version": "2.3.0",
+  "private": true,
+  "description": "Legacy V2 Python dashboard — kept for reference. Active development is in FocusFlow_V3/.",
   "scripts": {
-    "start": "python serve_app.py",
-    "dev": "python serve_app.py",
-    "download-libs": "python download_libs.py"
+    "start": "python start_dashboard.py",
+    "server": "python production_server.py"
   },
   "dependencies": {
     "chart.js": "^4.3.0"
   },
-  "keywords": [
-    "eeg",
-    "focus",
-    "dashboard",
-    "muse",
-    "brain-computer-interface",
-    "education"
-  ],
-  "author": "FocusFlow Team",
+  "keywords": ["eeg", "focus", "muse", "bci"],
   "license": "MIT"
 }
