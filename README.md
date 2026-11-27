@@ -118,7 +118,7 @@ at 20 Hz** (`/api/stream`), so the UI never polls.
 
 | Suite | Location | Coverage |
 |---|---|---|
-| Rust unit tests | `FocusFlow_V3/src-tauri/src/**/*.rs` | **30** `#[test]` functions across filters, NLMS, features, artifacts, sleep pipeline, BLE packet parsing, DB sync and the screen tracker |
+| Rust unit tests | `FocusFlow_V3/src-tauri/src/**/*.rs` | **30** `#[test]` functions across filters, NLMS, features, artifacts, sleep pipeline, BLE packet parsing, DB sync and the screen tracker — all passing |
 | DSP tests | `test_dsp.py` | **28** test functions over the Python reference pipeline |
 | Harness | `test_all.py` | Lightweight assertion runner used for smoke checks |
 | BLE | `test_thread_scan.py`, `test_thread_connect.py`, `ble_gatt_test.py`, `ble_test.py` | Device scan, threaded connect, and GATT notification logging against real hardware |
@@ -129,6 +129,18 @@ Run the Rust tests:
 ```bash
 cd FocusFlow_V3
 cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+```
+running 30 tests
+test dsp::artifacts::tests::test_emg_cross_correlation_detects_jaw_clench ... ok
+test dsp::artifacts::tests::test_powerline_antenna_detects_off_head ... ok
+test dsp::nlms::tests::test_death_lock_triggers_reset ... ok
+test dsp::features::tests::test_tbr_invalidated_by_emg ... ok
+test dsp::features::tests::test_find_iaf_detects_10hz_peak ... ok
+test hardware::muse::tests::test_parse_eeg_packet_length ... ok
+...
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
 Run the Python DSP tests:
