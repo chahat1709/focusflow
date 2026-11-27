@@ -9,6 +9,7 @@ A brain-computer-interface workbench that streams raw EEG from an Interaxon Muse
 | **Live web build** | <https://focusflow-three.vercel.app> — sign-in required (multi-tenant deployment) |
 | **Desktop app** | Windows `.exe` via `BUILD_EXE.bat` (PyInstaller) or `cargo tauri build` from `FocusFlow_V3/` |
 | **Language** | Rust (DSP + BLE) · Python (streaming server, reporting, sync) · Vanilla ES6 (dashboard) |
+| **Tests** | 30 Rust unit tests · 28 Python DSP tests · CI on every push ([`ci.yml`](.github/workflows/ci.yml)) |
 | **License** | Proprietary — see [`LICENSE`](LICENSE) |
 
 > FocusFlow is a research and engineering project. It is **not** a medical device and is not cleared, certified, or validated for diagnosis, treatment, or clinical use.
@@ -229,7 +230,6 @@ BUILD_EXE.bat                  # PyInstaller via focusflow.spec → dist/FocusFl
 - OpenBCI serial transport (`hardware/openbci.rs` — provider trait only)
 - Cloud sync over HTTP (`database/sync.rs` — interface only)
 - Screen-tracker window integration (`screen_tracker.rs` — scaffold)
-- CI: there is no automated pipeline in this repository yet; tests are run locally
 
 ---
 
