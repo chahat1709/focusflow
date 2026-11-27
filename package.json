@@ -1,12 +1,12 @@
 {
   "name": "focusflow-dashboard",
   "version": "1.0.0",
-  "description": "Futuristic Student Focus Dashboard with AI Robot Mascot",
-  "main": "serve_app.py",
+  "description": "FocusFlow - real-time EEG neurofeedback dashboard for the Muse 2 headband (vanilla ES6, Chart.js)",
+  "main": "start_dashboard.py",
   "scripts": {
-    "start": "python serve_app.py",
-    "dev": "python serve_app.py",
-    "download-libs": "python download_libs.py"
+    "start": "python start_dashboard.py",
+    "dev": "python start_dashboard.py",
+    "server": "python production_server.py"
   },
   "dependencies": {
     "chart.js": "^4.3.0"
@@ -19,6 +19,6 @@
     "brain-computer-interface",
     "education"
   ],
-  "author": "FocusFlow Team",
-  "license": "MIT"
+  "author": "Chahat Jain",
+  "license": "SEE LICENSE IN LICENSE"
 }

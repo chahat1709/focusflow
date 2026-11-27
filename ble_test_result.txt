@@ -1,5 +1,5 @@
 === STEP 1: Scan (10s) ===
-OK: Found Muse-155E (00:55:DA:B8:15:5E)
+OK: Found Muse-155E (00:55:DA:**:**:**)
 === STEP 2: GATT Connect ===
 OK: Connected = True
 === STEP 3: HALT ===

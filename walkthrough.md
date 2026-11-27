@@ -1,6 +1,6 @@
 # FocusFlow - Project Walkthrough
 
-## v3.0 Clinical Precision & Stability (2025-02-21)
+## v3.0 Clinical Precision & Stability (2026-02-21)
 This upgrade elevates FocusFlow from a consumer-grade app to an **Educational EEG Clinical Tool**.
 
 ### 1. 🔬 Clinical Precision Engine
@@ -31,7 +31,7 @@ The highest level of noise removal possible without hospital-grade equipment.
 - **Spike Rejection**: Advanced "digital shield" detects and removes tiny erratic electrical spikes (sparkle noise).
 - **Pure-Segment Analytics**: Eliminates "Focus Drops" during eye-blinks. The app pauses math during the blink and uses only 100% pure data.
 
-## Phase 2 Complete: School Edition & Cloud Integration (2025-02-21)
+## Phase 2 Complete: School Edition & Cloud Integration (2026-02-21)
 
 ### 1. 🏗️ Management Hierarchy (Student Panel)
 Added a new "Student Panel" tab allowing therapeutic centers/schools to manage their clients.
@@ -64,7 +64,7 @@ The project has been pruned of all legacy and duplicate files.
 
 To activate Phase 2 Cloud features, follow these steps:
 
-1.  Open [config.py](file:///c:/Users/chaha/OneDrive/Pictures/Predator/muse%202%20phase%201%20-%20Copy%20%282%29/config.py)
+1.  Open [`config.py`](config.py)
 2.  Replace the placeholders with your **Supabase URL** and **Anon Key**.
 3.  Restart the application.
 
