@@ -1,12 +1,12 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
 
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(async () => ({
-  plugins: [react()],
+  // No frontend framework: the dashboard is plain ES6 + DOM.
+  // Chart.js, Tailwind and Three.js are vendored under public/assets/libs/.
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

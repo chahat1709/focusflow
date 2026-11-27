@@ -25,8 +25,8 @@ pub struct AppState {
 
 // ── Tauri IPC Commands (Step 13) ──────────────────────────────
 // These replace HTTP/SSE with native Tauri events.
-// React calls: invoke("greet", { name: "Chahat" })
-// React listens: listen("dsp-stream", (e) => updateCharts(e.payload))
+// The dashboard invokes: invoke("greet", { name: "..." })
+// The dashboard listens: listen("dsp-stream", (e) => updateCharts(e.payload))
 
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -42,7 +42,7 @@ fn get_supported_headsets() -> Vec<String> {
     ]
 }
 
-/// System status for the React dashboard.
+/// System status for the dashboard.
 #[derive(Serialize)]
 struct SystemStatus {
     version: String,

@@ -93,7 +93,7 @@ No vendor SDK. The Muse 2 GATT layout is implemented directly:
 
 Vanilla ES6 — no framework. `dashboard.html` and `dashboard_therapeutic.js` render live band power, focus-over-time trends and electrode diagnostics, with Chart.js, Tailwind and Three.js vendored locally under `assets/libs/` so the app runs with no network dependency. `architecture.html` is an interactive diagram of the pipeline; `landing_page/` is the static landing page.
 
-> **Repository note:** `FocusFlow_V3/package.json` still carries `react` / `react-dom` from the original `create-tauri-app` scaffold, and `vite.config.ts` still registers `@vitejs/plugin-react`. **No React component exists in this tree** — the shipped UI is plain DOM. The dependency is unused scaffolding, not a claim about how the app is built.
+> **Frontend note:** the project was originally scaffolded with `create-tauri-app --template react-ts`, but the shipped dashboard was written as plain DOM — **no React component exists in this tree**. The unused React dependency has since been removed, so `npm run build` produces a ~34 kB JS bundle with no framework runtime.
 
 ---
 

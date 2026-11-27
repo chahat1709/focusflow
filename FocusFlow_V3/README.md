@@ -5,8 +5,9 @@ Tauri 2 shell around a framework-free frontend.
 
 > **Frontend:** vanilla ES6 + Vite 7 + TypeScript 5.8 build tooling.
 > Chart.js, Tailwind and Three.js are vendored under `public/assets/libs/` — no runtime CDN.
-> `package.json` still lists `react` / `react-dom` from the original `create-tauri-app` scaffold,
-> but **no React component exists in this tree**; the shipped UI is plain DOM.
+> The project was scaffolded with `create-tauri-app --template react-ts`, but the dashboard was
+> written as plain DOM — **no React component exists in this tree**, and the unused React
+> dependency has been removed.
 
 ## Layout
 
