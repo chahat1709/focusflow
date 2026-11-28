@@ -36,7 +36,7 @@ The "DSP engine" uses signal processing (Digital Signal Processing) to keep the 
 ## 4. Custom Physics & Interactive Tools
 The system features specialized interactive modules designed to convert complex EEG data into intuitive mechanics.
 
-*   **Antigravity UI Mechanics**: A GPU-accelerated "floating" interface that uses linear interpolation (lerp) to map focus scores to vertical momentum. Higher neural focus translates directly to "upward lift" in the UI physics engine.
+*   **Focus-Driven UI**: A "floating" interface that maps focus scores to vertical position with linear interpolation (lerp), so higher measured focus lifts the visual elements.
 *   **Glassmorphic Rendering**: Uses back-drop filters and glassmorphism to reduce visual cognitive load, allowing students to maintain focus without UI distraction.
 *   **Electrode Diagnostics**: A specialized anatomical UI tool that maps hardware impedance to 3D SVG coordinates, providing immediate feedback on sensor-to-skin connectivity.
 

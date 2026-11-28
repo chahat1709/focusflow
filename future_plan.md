@@ -65,11 +65,11 @@ pub async fn scan_for_muse(duration_secs: u64) -> Vec<MuseDevice> {
     
     tokio::time::sleep(Duration::from_secs(duration_secs)).await;
     // Filter peripherals by name prefix "Muse-"
-    // Return list with RSSI, name, MAC for the React UI
+    // Return list with RSSI, name, MAC for the dashboard UI
 }
 ```
 
-**Tauri IPC:** `app.emit_all("device-found", { name, rssi, mac })` → React shows a "Connect" button per device.
+**Tauri IPC:** `app.emit_all("device-found", { name, rssi, mac })` → the dashboard shows a "Connect" button per device.
 
 #### Step 5.2: Telemetry Streaming Loop
 ```rust
@@ -114,7 +114,7 @@ tauri::Builder::default()
                 let tbr = compute_tbr(theta, beta, emg.emg_detected);
                 let focus = tbr_to_focus(tbr, baseline_mean, baseline_std);
                 
-                // 4. Emit to React
+                // 4. Emit to the dashboard
                 handle.emit_all("dsp-stream", DspSnapshot {
                     timestamp_ms: now(),
                     focus_metric: focus,

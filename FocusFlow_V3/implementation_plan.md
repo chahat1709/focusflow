@@ -1,5 +1,12 @@
 # FocusFlow V3.0 — Master Blueprint & Implementation Plan
-*The single source of truth for the Enterprise Rust/Tauri Rewrite.*
+
+> **Status: blueprint document.** This is the original plan for the V3 Rust/Tauri rewrite.
+> It is kept for context — it describes the intended design, not necessarily what shipped.
+> Two things changed since it was written: the frontend was built as **vanilla ES6**, not
+> React/TypeScript (the `--template react-ts` scaffold below was never used — the tree contains
+> no `.tsx`/`.jsx` files and the React dependency has been removed), and the packaged sizes
+> quoted here are targets rather than measured values.
+> *The single source of truth for the Enterprise Rust/Tauri Rewrite.*
 
 ---
 
@@ -8,7 +15,7 @@ V2.3 (Python) validated the DSP math. V3.0 solves the **four fatal flaws** that 
 
 | Fatal Flaw | V2.3 Reality | V3.0 Solution |
 |---|---|---|
-| Malware Flagging | 280MB PyInstaller EXE, opens localhost ports | 15MB Tauri native installer, zero ports |
+| Malware Flagging | 280MB PyInstaller EXE, opens localhost ports | Small Tauri native installer, zero ports |
 | Hardware Lock-In | Hardcoded for Muse 2 only | Rust `HeadsetProvider` trait (Muse, OpenBCI, Neurosity) |
 | Single-Player DB | Local SQLite, no multi-user isolation | Supabase RLS Multi-Tenancy |
 | No Sleep/Screen Features | Focus-only, 1-second epochs | 30s Sleep Staging + Session Screen Tracker |
@@ -20,6 +27,7 @@ V2.3 (Python) validated the DSP math. V3.0 solves the **four fatal flaws** that 
 ### Step 1: Init the Tauri Workspace
 - Command: `npx create-tauri-app@latest ./ --template react-ts`
 - This generates `/src-tauri` (Rust backend) and `/src` (React/TypeScript frontend).
+  *Note: the React template was scaffolded but never used — the frontend shipped as vanilla ES6.*
 
 ### Step 2: Define the `HeadsetProvider` Trait (Hardware Abstraction)
 - Create `src-tauri/src/hardware/mod.rs`.
@@ -99,15 +107,17 @@ pub trait HeadsetProvider {
 
 ---
 
-## 🖥️ PHASE 4: React/Tauri Frontend
+## 🖥️ PHASE 4: Tauri Frontend
+
+*Originally planned as React + TypeScript. Shipped as vanilla ES6 — see the status note at the top of this document.*
 
 ### Step 12: Dashboard UI
-- React + TailwindCSS + `recharts` for clinical data visualization.
+- Plain DOM + TailwindCSS + Chart.js for research data visualization.
 - Dark mode by default, responsive layout.
 
-### Step 13: Rust-to-React IPC
+### Step 13: Rust-to-Dashboard IPC
 - Replace HTTP/SSE with Tauri native events: `app.emit_all("dsp-stream", payload)`.
-- React: `listen("dsp-stream", (e) => updateCharts(e.payload));`
+- Dashboard: `listen("dsp-stream", (e) => updateCharts(e.payload));`
 
 ### Step 14: Session Screen Tracker (NEW)
 - Windows: Use `windows-rs` crate to call `GetForegroundWindow()` every 5s.
@@ -124,7 +134,7 @@ pub trait HeadsetProvider {
 ## 💰 Valuation Impact
 | Metric | V2.3 (Now) | V3.0 (After) |
 |---|---|---|
-| Binary Size | 280MB | ~15MB |
+| Binary Size | 280MB | Target: ~15MB |
 | Hardware Support | Muse 2 only | Muse + OpenBCI + Neurosity |
 | Multi-User | ❌ | ✅ (RLS) |
 | Sleep Tracking | ❌ | ✅ (30s Epochs) |
