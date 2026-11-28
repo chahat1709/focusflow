@@ -1,6 +1,6 @@
 # FocusFlow & Muse 2: Hardware & Calibration Guide
 
-This manual covers the strict hardware requirements and operational procedures necessary to achieve clinical-grade focus scores using the FocusFlow application and the InteraXon Muse 2 headband.
+This manual covers the strict hardware requirements and operational procedures necessary to achieve reliable focus scores using the FocusFlow application and the InteraXon Muse 2 headband.
 
 Because FocusFlow records **raw neurological data** rather than pre-smoothed consumer metrics, the physical environment and the student’s behavior during calibration are critical. **Garbage In = Garbage Out.**
 

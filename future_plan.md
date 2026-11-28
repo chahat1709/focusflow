@@ -1,5 +1,10 @@
-# FocusFlow V3.0 — Enterprise Implementation & Go-to-Market Plan
-*Prepared for review by InteraXon, neuroscience labs, and B2B acquisition partners.*
+# FocusFlow V3.0 — Implementation & Go-to-Market Plan
+
+> **Status: planning document.** This file describes a *proposed* direction — pricing, market sizing
+> and partner outreach below are targets and estimates, not commitments, customers, or reviews.
+> The RLS policies and cloud deployment described in §3.2 are **designed but not deployed**; the
+> SQL in `schema.rs` is a reference implementation, not a live policy set.
+> *No review or endorsement has been received from InteraXon or any other third party.*
 
 ---
 
@@ -13,25 +18,25 @@
 | Consumer BCI Wearables | $35–100M | ~25% | Consumer → Clinical bridge |
 | Clinical Neurofeedback Software | $200–350M | ~22% | **Primary B2B target** |
 
-**Key insight:** The fastest growth is not in hardware — it's in the **software platform layer** that sits between hardware and clinical decision-making. This is exactly where FocusFlow V3 is positioned.
+**Key insight:** The fastest growth is not in hardware — it is in the **software platform layer** that sits between hardware and research use. This is where FocusFlow V3 is positioned.
 
 ### 1.2 Competitive Landscape (Direct Threats)
 
 | Competitor | Strength | Weakness | FocusFlow V3 Advantage |
 |---|---|---|---|
-| **Myndlift** | Clinical-grade platform, qEEG brain mapping, Muse-compatible | Closed ecosystem, no offline mode, web-based (latency) | **Native Rust DSP** = zero-latency. Offline-first SQLite = works in rural clinics without WiFi |
+| **Myndlift** | Clinical-grade platform, qEEG brain mapping, Muse-compatible | Closed ecosystem, no offline mode, web-based (latency) | **Native Rust DSP** = low-latency. Offline-first SQLite = works without WiFi |
 | **NeurOptimal** | Fully automated "Dynamical Neurofeedback", no protocol design needed | Proprietary hardware ($6k+), no customization, no API | **Hardware-agnostic** (Muse at $250 OR OpenBCI at $500). Open trait-based architecture = infinite customization |
 | **Sens.ai** | Premium all-in-one (EEG + HRV + photobiomodulation) | Extremely expensive ($1,500+ device), consumer-only | **B2B multi-tenant** architecture. Clinics can manage 50+ patients, not just one consumer |
 | **BrainBit** | Open hardware, raw EEG access, developer-friendly | No software platform, no clinical dashboard, raw data only | **Full stack**: Hardware abstraction → DSP → Dashboard → Cloud sync → Sleep staging |
-| **Muse SDK (InteraXon)** | First-party hardware integration, trusted brand | Inquiry-based commercial licensing, no open SDK pricing, limited B2B tools | **We extend Muse's reach**: FocusFlow is the clinical software layer that Muse hardware lacks. Partnership opportunity, not competition |
+| **Muse SDK (InteraXon)** | First-party hardware integration, trusted brand | Inquiry-based commercial licensing, no open SDK pricing, limited B2B tools | **Extends Muse's reach**: FocusFlow aims to be the software layer that Muse hardware lacks. Partnership opportunity, not competition |
 
 ### 1.3 Strategic Positioning
-FocusFlow V3 is **not** a headband company. We are an **EEG software platform** that makes any headband clinically useful.
+FocusFlow V3 is **not** a headband company. It is an **EEG software platform** that aims to make any headband usable for research.
 
 ```
              Muse ─────┐
-          OpenBCI ──────┤──→ FocusFlow V3 Platform ──→ Clinical Dashboard
-         Neurosity ─────┤       (Rust DSP Engine)        (React/Tauri)
+          OpenBCI ──────┤──→ FocusFlow V3 Platform ──→ Research Dashboard
+         Neurosity ─────┤       (Rust DSP Engine)        (Vanilla ES6 / Tauri)
        BrainBit ────────┘                                     │
                                                          Supabase RLS
                                                     (Multi-Tenant Cloud)
@@ -42,7 +47,7 @@ FocusFlow V3 is **not** a headband company. We are an **EEG software platform** 
 ## 2. Phase 5: Live Hardware Validation
 
 ### 2.1 Objective
-Produce a verified screen-recording of FocusFlow V3 processing live brainwaves from a physical Muse 2 headband through the Rust DSP engine, displayed in real-time on the React dashboard. This recording becomes the core sales asset.
+Produce a verified screen-recording of FocusFlow V3 processing live brainwaves from a physical Muse 2 headband through the Rust DSP engine, displayed in real-time on the dashboard. This recording becomes the core demonstration asset.
 
 ### 2.2 Technical Implementation
 
@@ -123,7 +128,7 @@ tauri::Builder::default()
     })
 ```
 
-**Why this matters to InteraXon:** This proves their hardware can power a clinical-grade software platform built entirely in Rust — zero Python dependencies, zero localhost ports, zero malware flagging. This is the deployment story they need for enterprise customers.
+**Why this matters for a hardware partner:** A native Rust DSP layer — zero Python dependencies, zero localhost ports — is the deployment story a hardware OEM would need for an on-premise install.
 
 ---
 
@@ -149,11 +154,11 @@ tenant_config.json (per-organization):
 }
 ```
 
-**Implementation:** The React dashboard reads `tenant_config.json` from the local SQLite `settings` table. CSS custom properties (`--brand-primary`, `--brand-accent`) cascade through the entire UI. The clinic sees *their* logo, *their* colors, *their* product name.
+**Implementation:** The dashboard reads `tenant_config.json` from the local SQLite `settings` table. CSS custom properties (`--brand-primary`, `--brand-accent`) cascade through the entire UI. The clinic sees *their* logo, *their* colors, *their* product name.
 
-### 3.2 Supabase Production Deployment
+## 3.2 Supabase Production Deployment
 
-**Database Schema (already in `schema.rs`):**
+**Database Schema (reference implementation in `schema.rs` — not yet applied to a live database):**
 ```sql
 -- Row-Level Security: Mathematical data isolation
 CREATE POLICY "org_isolation" ON sessions
@@ -181,7 +186,7 @@ CREATE POLICY "admin_full_access" ON epochs
     );
 ```
 
-**Why this matters for acquisition:** HIPAA compliance is the #1 blocker for BCI software in clinical settings. Our RLS policies provide **mathematical proof** that Patient A's brainwave data can never leak to Clinic B. This is not a "trust us" promise — it's enforced at the database engine level.
+**Why this matters for deployment:** Data isolation between tenants is the main blocker for multi-tenant EEG storage. RLS policies enforce it at the database engine level rather than relying on application logic — but the policies below are **designed, not deployed**, and no HIPAA compliance is claimed.
 
 ### 3.3 Code Signing & Distribution
 ```powershell
@@ -190,8 +195,10 @@ signtool sign /f focusflow_cert.pfx /p $PASSWORD /tr http://timestamp.digicert.c
 ```
 
 **Business impact:**
-- V2.3 (Python): 280MB PyInstaller → flagged by 40% of enterprise antivirus
-- V3.0 (Rust/Tauri): 8.68MB signed MSI → zero flags, one-click install for clinical staff
+- V2.3 (Python): large PyInstaller bundle → commonly flagged by enterprise antivirus
+- V3.0 (Rust/Tauri): native bundle → far smaller, one-click install
+
+*Measured installer size is not yet verified — the signed MSI has not been produced.*
 
 ---
 
@@ -250,7 +257,7 @@ Admin Portal Features:
 
 ---
 
-## 6. Immediate Execution Priority
+## 7. Immediate Execution Priority
 
 ```
 NOW     → Phase 5: Wire btleplug to live Muse 2, produce the demo recording
@@ -262,4 +269,4 @@ WEEK 5  → Phase 7.2: Finalize OpenBCI Cyton serial parser
 ONGOING → Phase 7.3: Outreach to clinics and OEM partners
 ```
 
-**The single most important next step:** Get the Muse 2 streaming live data through the V3 Rust DSP engine and record it. Without that video, this is just a spec document. With it, it's a product demo worth $250k.
+**The single most important next step:** Get the Muse 2 streaming live data through the V3 Rust DSP engine and record it. Without that recording, this is a spec document. With it, it is a demonstrable product.

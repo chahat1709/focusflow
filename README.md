@@ -6,7 +6,7 @@ A brain-computer-interface workbench that streams raw EEG from an Interaxon Muse
 
 | | |
 |---|---|
-| **Live web build** | <https://focusflow-three.vercel.app> — sign-in required (multi-tenant deployment) |
+| **Live demo** | <https://chahat1709.github.io/focusflow/> — project overview, architecture diagram and the dashboard UI (static; live EEG needs the Muse 2 + local backend) |
 | **Desktop app** | Windows `.exe` via `BUILD_EXE.bat` (PyInstaller) or `cargo tauri build` from `FocusFlow_V3/` |
 | **Language** | Rust (DSP + BLE) · Python (streaming server, reporting, sync) · Vanilla ES6 (dashboard) |
 | **Tests** | 30 Rust unit tests · 28 Python DSP tests · CI on every push ([`ci.yml`](.github/workflows/ci.yml)) |
@@ -203,6 +203,7 @@ BUILD_EXE.bat                  # PyInstaller via focusflow.spec → dist/FocusFl
 ├── dashboard_therapeutic.js      V2.3 dashboard logic
 ├── architecture.html             interactive pipeline diagram
 ├── landing_page/                 static landing page
+├── docs/                         published GitHub Pages site (overview + architecture + dashboard UI)
 ├── MUSE_USER_GUIDE.md            hardware + calibration guide
 ├── ENTERPRISE_TECHNICAL_SPEC.md  V2.3 architecture specification
 └── walkthrough.md                release walkthrough
@@ -237,7 +238,9 @@ BUILD_EXE.bat                  # PyInstaller via focusflow.spec → dist/FocusFl
 
 - `node_modules/` is gitignored and no longer tracked.
 - The V3 frontend build tooling is Vite 7 + TypeScript 5.8; the runtime UI is framework-free.
-- `FocusFlow_V3/implementation_plan.md` and `future_plan.md` are historical planning documents and are kept for context — they describe intent, not shipped behaviour.
+- `FocusFlow_V3/implementation_plan.md` and `future_plan.md` are planning documents — they describe intended direction, not shipped behaviour. `future_plan.md` also contains market sizing and pricing targets that are estimates, not commitments.
+- `docs/` is published as a GitHub Pages site (see `.github/workflows/pages.yml`): the project overview, the architecture diagram and a static build of the dashboard UI.
+- `architecture.html`, `MUSE_USER_GUIDE.md` and `ENTERPRISE_TECHNICAL_SPEC.md` are engineering documentation for the V2.3 Python pipeline; the V3 Rust implementation is described in the README and the source.
 
 ## License
 

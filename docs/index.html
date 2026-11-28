@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FocusFlow — Real-time EEG neurofeedback for Muse 2</title>
+<meta name="description" content="FocusFlow streams raw EEG from an Interaxon Muse 2 over Bluetooth Low Energy and runs the signal-processing pipeline natively in Rust — adaptive NLMS powerline rejection, Welch PSD, and a Theta/Beta focus metric.">
+<style>
+  :root{
+    --bg:#061019;
+    --bg-2:#0a1826;
+    --panel:#0d2032;
+    --panel-2:#122a3f;
+    --line:#1d3d55;
+    --teal:#2dd4bf;
+    --teal-dim:#14b8a6;
+    --sky:#7dd3fc;
+    --amber:#fcd34d;
+    --violet:#a78bfa;
+    --text:#e8f1f7;
+    --muted:#93aec2;
+    --mono:"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:var(--sans);font-size:16px;line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--teal);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+
+  /* ── nav ── */
+  header.nav{
+    position:sticky;top:0;z-index:50;
+    background:rgba(6,16,25,.88);backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:62px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;color:var(--text)}
+  .brand:hover{text-decoration:none}
+  .brand .dot{
+    width:9px;height:9px;border-radius:50%;background:var(--teal);
+    box-shadow:0 0 12px var(--teal);
+  }
+  .nav nav{display:flex;gap:22px;align-items:center;font-size:14px}
+  .nav nav a{color:var(--muted)}
+  .nav nav a:hover{color:var(--text);text-decoration:none}
+  @media(max-width:760px){.nav nav a:not(.btn){display:none}}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:9px 16px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--text);font-size:14px;font-weight:600;
+    font-family:var(--sans);cursor:pointer;transition:.15s;
+  }
+  .btn:hover{border-color:var(--teal-dim);background:#16344c;text-decoration:none}
+  .btn.primary{background:var(--teal);border-color:var(--teal);color:#04211d}
+  .btn.primary:hover{background:#5eead4;color:#04211d}
+  .btn.ghost{background:transparent}
+
+  /* ── hero ── */
+  .hero{padding:76px 0 56px;position:relative;overflow:hidden}
+  .hero::before{
+    content:"";position:absolute;inset:-40% 30% auto -20%;height:520px;
+    background:radial-gradient(circle at 50% 50%,rgba(45,212,191,.16),transparent 62%);
+    pointer-events:none;
+  }
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;
+    font-family:var(--mono);font-size:12px;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--teal);background:rgba(45,212,191,.09);
+    border:1px solid rgba(45,212,191,.25);border-radius:999px;padding:6px 14px;
+  }
+  h1{
+    font-size:clamp(34px,6vw,58px);line-height:1.06;letter-spacing:-.03em;
+    margin:22px 0 18px;font-weight:800;max-width:17ch;
+  }
+  h1 .grad{background:linear-gradient(120deg,#fff 20%,var(--teal) 92%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0 0 30px}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:42px}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .stat{background:var(--bg-2);padding:20px 18px}
+  .stat b{display:block;font-family:var(--mono);font-size:24px;color:var(--teal);letter-spacing:-.02em}
+  .stat span{display:block;font-size:12.5px;color:var(--muted);margin-top:4px}
+  @media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+  /* ── sections ── */
+  section{padding:60px 0;border-top:1px solid var(--line)}
+  h2{font-size:28px;letter-spacing:-.02em;margin:0 0 8px;font-weight:750}
+  .sub{color:var(--muted);margin:0 0 32px;max-width:70ch;font-size:15.5px}
+  h3{font-size:17px;margin:0 0 8px;font-weight:700;letter-spacing:-.01em}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:860px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px}
+  .card .ico{
+    width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+    background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.22);
+    color:var(--teal);font-family:var(--mono);font-size:13px;font-weight:700;margin-bottom:14px;
+  }
+  .card p{margin:0;color:var(--muted);font-size:14.5px}
+  .card code{font-family:var(--mono);font-size:12.5px;color:var(--sky);background:rgba(125,211,252,.09);padding:1px 6px;border-radius:5px}
+
+  /* ── pipeline ── */
+  .pipe{display:flex;flex-direction:column;gap:0}
+  .step{display:grid;grid-template-columns:210px 1fr;gap:24px;align-items:start;padding:20px 0;border-top:1px solid var(--line)}
+  .step:first-child{border-top:0}
+  .step .name{font-family:var(--mono);font-size:13px;color:var(--teal);letter-spacing:.02em}
+  .step .name small{display:block;color:var(--muted);font-family:var(--sans);font-size:12px;margin-top:5px;letter-spacing:0}
+  .step .body{color:var(--muted);font-size:14.5px}
+  .step .body b{color:var(--text);font-weight:650}
+  @media(max-width:760px){.step{grid-template-columns:1fr;gap:8px}}
+
+  /* ── stack ── */
+  .stack{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  @media(max-width:760px){.stack{grid-template-columns:1fr}}
+  .stack div{background:var(--bg-2);padding:18px 20px}
+  .stack dt{font-family:var(--mono);font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .stack dd{margin:7px 0 0;font-size:14.5px}
+
+  /* ── note ── */
+  .note{
+    background:rgba(252,211,77,.06);border:1px solid rgba(252,211,77,.24);
+    border-radius:12px;padding:22px 24px;
+  }
+  .note h3{color:var(--amber)}
+  .note p{margin:0;color:var(--muted);font-size:14.5px}
+  .note strong{color:var(--text)}
+
+  .links{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  @media(max-width:700px){.links{grid-template-columns:1fr}}
+  .linkcard{
+    display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;
+    transition:.15s;
+  }
+  .linkcard:hover{border-color:var(--teal-dim);transform:translateY(-2px);text-decoration:none}
+  .linkcard b{display:block;color:var(--text);font-size:15.5px;margin-bottom:5px}
+  .linkcard span{color:var(--muted);font-size:13.5px}
+
+  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:13.5px}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center}
+  footer code{font-family:var(--mono);color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="dot"></span>FocusFlow</a>
+    <nav>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#stack">Stack</a>
+      <a href="dashboard.html">Dashboard UI</a>
+      <a href="architecture.html">Architecture</a>
+      <a class="btn" href="https://github.com/chahat1709/focusflow">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="eyebrow"><span class="dot" style="width:7px;height:7px"></span>Muse 2 · Bluetooth LE · 256 Hz</span>
+    <h1>Real-time EEG neurofeedback, <span class="grad">processed natively in Rust.</span></h1>
+    <p class="lede">
+      FocusFlow streams raw EEG from an Interaxon Muse 2 over Bluetooth Low Energy, runs the
+      conditioning and feature-extraction pipeline natively, and turns band power into a live
+      focus metric. No vendor SDK, no cloud dependency, no polling.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="dashboard.html">Open the dashboard UI</a>
+      <a class="btn" href="architecture.html">Read the architecture</a>
+      <a class="btn ghost" href="https://github.com/chahat1709/focusflow">Source on GitHub</a>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>256 Hz</b><span>Native sample rate · 4 EEG channels</span></div>
+      <div class="stat"><b>12-bit</b><span>ADC decoded to microvolts in Rust</span></div>
+      <div class="stat"><b>30</b><span>Rust unit tests · all passing in CI</span></div>
+      <div class="stat"><b>28</b><span>Python DSP tests over the reference pipeline</span></div>
+    </div>
+  </div>
+</div>
+
+<section id="pipeline">
+  <div class="wrap">
+    <h2>Signal path</h2>
+    <p class="sub">
+      The hard part of consumer EEG is not reading samples — it is refusing to let artifacts
+      masquerade as brain activity. This is the order the signal actually travels through, and
+      each stage is a separate module with its own tests.
+    </p>
+
+    <div class="pipe">
+      <div class="step">
+        <div class="name">hardware/muse.rs<small>Bluetooth LE</small></div>
+        <div class="body">
+          Direct GATT client for the Muse 2 — no vendor SDK. Service <code>0000fe8d…</code>,
+          channels <b>TP9 / AF7 / AF8 / TP10</b>. Each 20-byte notification decodes into exactly
+          <b>12 samples</b>: 12-bit ADC → µV via <code>(raw − 2048) × 0.48828125</code>.
+        </div>
+      </div>
+      <div class="step">
+        <div class="name">dsp/artifacts.rs<small>Reject before you filter</small></div>
+        <div class="body">
+          EMG detection, stateful blink detection, an IMU motion mask, and a mains-vs-antenna
+          check that distinguishes a real 50/60 Hz signal from electrode antenna pickup.
+        </div>
+      </div>
+      <div class="step">
+        <div class="name">dsp/filters.rs<small>Fixed conditioning</small></div>
+        <div class="body">
+          Z-score amplitude clip, de-mean, a <b>4th-order Butterworth bandpass (1–45 Hz)</b>
+          built from two cascaded biquads, and a <b>dual 50 Hz + 60 Hz notch</b>.
+        </div>
+      </div>
+      <div class="step">
+        <div class="name">dsp/nlms.rs<small>Adaptive rejection</small></div>
+        <div class="body">
+          Adaptive NLMS powerline rejection built from six harmonics of the mains frequency.
+          Filter state persists across chunks so there is no re-convergence gap, and a
+          <b>derivative gate freezes learning during EMG transients</b> so the filter cannot
+          chase a jaw clench. A 2.5 s death-lock timeout force-resets the weights if the gate
+          ever stays closed.
+        </div>
+      </div>
+      <div class="step">
+        <div class="name">dsp/features.rs<small>Band power → focus</small></div>
+        <div class="body">
+          Welch PSD (Hanning window, <code>nfft = 1024</code> → 0.25 Hz bins), band power,
+          <b>Individual Alpha Frequency</b> detection (7–13 Hz peak), and a Theta/Beta ratio
+          normalized against a rolling baseline.
+        </div>
+      </div>
+      <div class="step">
+        <div class="name">database / reporting<small>Storage & output</small></div>
+        <div class="body">
+          Sessions stored locally in SQLite (<code>organizations</code> · <code>users</code> ·
+          <code>sessions</code> · <code>epochs</code>), exported as PDF summaries, and pushed to
+          the dashboard over a <b>20 Hz Server-Sent Events</b> feed.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="stack">
+  <div class="wrap">
+    <h2>Stack</h2>
+    <p class="sub">Three implementations of the same pipeline, each with a reason to exist.</p>
+
+    <div class="cards">
+      <div class="card">
+        <div class="ico">RS</div>
+        <h3>V3 · Rust + Tauri 2</h3>
+        <p>The current pipeline. Native DSP and BLE behind a <code>tauri</code> desktop shell,
+          with <code>btleplug</code>, <code>rustfft</code>, <code>ndarray</code> and
+          <code>sqlx</code> (SQLite). This is where the unit tests live.</p>
+      </div>
+      <div class="card">
+        <div class="ico">PY</div>
+        <h3>V2.3 · Python + aiohttp</h3>
+        <p>The reference implementation the Rust modules were ported from. An
+          <code>aiohttp</code> server with 30 REST routes, a 20 Hz SSE stream, Supabase
+          persistence and PDF reporting. Still the fastest path to iterate on DSP.</p>
+      </div>
+      <div class="card">
+        <div class="ico">JS</div>
+        <h3>Dashboard · vanilla ES6</h3>
+        <p>No framework. Chart.js, Tailwind and Three.js are vendored locally so the dashboard
+          runs with no network dependency. The build is a ~34 kB bundle with no framework
+          runtime.</p>
+      </div>
+    </div>
+
+    <div style="margin-top:26px">
+      <dl class="stack">
+        <div><dt>Signal processing</dt><dd>Butterworth bandpass · dual notch · adaptive NLMS · Welch PSD · Savitzky–Golay</dd></div>
+        <div><dt>Hardware</dt><dd>Interaxon Muse 2 · BLE GATT · 12-bit ADC at 256 Hz</dd></div>
+        <div><dt>Languages</dt><dd>Rust · Python 3.11+ · JavaScript (ES6)</dd></div>
+        <div><dt>Runtime & storage</dt><dd>Tauri 2 · aiohttp · SQLite (sqlx) · Supabase (optional)</dd></div>
+        <div><dt>Tooling</dt><dd>Cargo · Vite 7 · TypeScript 5.8 · PyInstaller · GitHub Actions</dd></div>
+        <div><dt>Verification</dt><dd>30 Rust unit tests · 28 Python DSP tests · CI on every push</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="note">
+      <h3>Scope</h3>
+      <p>
+        FocusFlow is a <strong>research and engineering project</strong>. It is
+        <strong>not a medical device</strong> and is not cleared, certified, or validated for
+        diagnosis, treatment, or clinical use. The focus metric is a research indicator built
+        from band power — not a medical assessment.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Explore</h2>
+    <p class="sub">Every link below is open and verifiable.</p>
+    <div class="links">
+      <a class="linkcard" href="dashboard.html"><b>Dashboard UI</b><span>The therapeutic dashboard — live band power, focus trends and electrode diagnostics.</span></a>
+      <a class="linkcard" href="architecture.html"><b>Architecture</b><span>Interactive pipeline diagram, module map and the engineering decisions behind each stage.</span></a>
+      <a class="linkcard" href="https://github.com/chahat1709/focusflow"><b>Source on GitHub</b><span>Rust, Python and the vanilla-ES6 dashboard. 30 Rust tests, CI on every push.</span></a>
+      <a class="linkcard" href="https://github.com/chahat1709/focusflow#testing"><b>Test suite</b><span>What is actually covered, and how to run it locally.</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>FocusFlow — built by <a href="https://github.com/chahat1709">Chahat Jain</a>. <code>MIT-free, proprietary source.</code></span>
+    <span>Not a medical device.</span>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,4 +1,4 @@
-# FocusFlow v3.1: Enterprise Technical Specification
+# FocusFlow v3.1: Technical Specification
 
 ## 1. Tech Stack & Architecture
 FocusFlow is engineered as a high-concurrency, low-latency neurofeedback infrastructure. It utilizes a hybrid asynchronous architecture to ensure real-time signal fidelity.
@@ -24,7 +24,7 @@ The system employs an industrial-grade BLE stack to interface with the Interaxon
 ---
 
 ## 3. Core Logic & Algorithms
-The "Clinical Brain Engine" uses sophisticated DSP (Digital Signal Processing) to ensure the data is strictly scientific.
+The "DSP engine" uses signal processing (Digital Signal Processing) to keep the output scientifically defensible.
 
 *   **Signal Conditioning**: 4th-order Butterworth Bandpass filter (1-45Hz) combined with a 50Hz Notch filter to eradicate DC offset and AC hum.
 *   **Common Average Reference (CAR)**: Advanced spatial filtering to eliminate global common-mode noise across the scalp.
@@ -42,7 +42,7 @@ The system features specialized interactive modules designed to convert complex 
 
 ---
 
-## 5. Current State of Completion (100% Functional)
+## 5. Current State of Completion
 *   ✅ **Educational-Grade DSP Pipeline**: CAR, Spike Rejection, and Butterworth filtering.
 *   ✅ **Blink-Proof Logic**: Automatic masking of EOG (Eye) artifacts from PSD math.
 *   ✅ **Live Dashboard**: Real-time 4-channel EEG plotting and Focus-over-time trends.
@@ -51,11 +51,13 @@ The system features specialized interactive modules designed to convert complex 
 
 ---
 
-## 6. Missing Elements (Phase 4 Components)
+## 6. Planned Elements (Phase 4 Components)
+
+To maintain the current project's standalone integrity, the following cloud components are planned for subsequent phases:
 To maintain the current project's standalone integrity, the following enterprise cloud components are planned for subsequent phases:
 
 *   **Master Admin Web Portal**: Currently, data is managed locally. A centralized, browser-based Next.js portal for remote multi-school administration is **NOT** implemented in this code.
 *   **Cloud API (Public Layer)**: While the app has internal connectivity hooks, the public-facing authenticated REST API for external third-party integrations is pending.
 
 ---
-**Technical Authorization**: Antigravity Precision Engineering 🦾🧠
+**Technical Authorization**: Chahat Jain
