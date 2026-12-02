@@ -248,14 +248,15 @@ class TestEEGSnapshot(unittest.TestCase):
         self.assertEqual(snap.deep_focus, 0.0)
 
 
-class TestSimRunningInit(unittest.TestCase):
-    """Deep Audit Fix P6: _sim_running should be initialized."""
-    
-    def test_sim_running_initialized(self):
-        """ConnectionManager should have _sim_running = False on init."""
+class TestConnectionStateInit(unittest.TestCase):
+    """Deep Audit Fix P6: the connection manager must start in a defined state."""
+
+    def test_connection_manager_initial_state(self):
+        """ConnectionManager starts idle, calibrated, with no BLE client."""
         cm = ConnectionManager()
-        self.assertTrue(hasattr(cm, '_sim_running'))
-        self.assertFalse(cm._sim_running)
+        self.assertEqual(cm._state, 'idle')
+        self.assertTrue(cm._cal_valid)
+        self.assertIsNone(cm._ble_client)
 
 
 class TestDSPQueue(unittest.TestCase):

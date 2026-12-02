@@ -9,7 +9,7 @@ A brain-computer-interface workbench that streams raw EEG from an Interaxon Muse
 | **Live demo** | <https://chahat1709.github.io/focusflow/> — project overview, architecture diagram and the dashboard UI (static; live EEG needs the Muse 2 + local backend) |
 | **Desktop app** | Windows `.exe` via `BUILD_EXE.bat` (PyInstaller) or `cargo tauri build` from `FocusFlow_V3/` |
 | **Language** | Rust (DSP + BLE) · Python (streaming server, reporting, sync) · Vanilla ES6 (dashboard) |
-| **Tests** | 30 Rust unit tests · 28 Python DSP tests · CI on every push ([`ci.yml`](.github/workflows/ci.yml)) |
+| **Tests** | 36 Rust unit tests · 28 Python DSP tests · both suites run in CI on every push ([`ci.yml`](.github/workflows/ci.yml)) |
 | **License** | Proprietary — see [`LICENSE`](LICENSE) |
 
 > FocusFlow is a research and engineering project. It is **not** a medical device and is not cleared, certified, or validated for diagnosis, treatment, or clinical use.
@@ -30,7 +30,7 @@ Hardware layer         hardware/muse.rs        (Rust)   muse_ble.py  (Python)
    ▼
 Artifact rejection     zscore_clip · demean · EMG gate · blink detect · IMU mask
    ▼
-Filtering              4th-order Butterworth bandpass (1–45 Hz, 2× cascaded biquads)
+Filtering              4th-order Butterworth bandpass (1–45 Hz, 4× cascaded biquads)
                        dual notch (50 Hz + 60 Hz) · adaptive NLMS powerline rejection
    ▼
 Feature extraction     Welch PSD (Hanning, nfft=1024 → 0.25 Hz bins)
@@ -47,12 +47,12 @@ Storage & output       SQLite (organizations · users · sessions · epochs) · 
 
 | Module | What it does |
 |---|---|
-| `filters.rs` | `zscore_clip` (outliers replaced with the channel median — deliberately *not* Artifact Subspace Reconstruction), `demean`, `butter_bandpass_coefficients` / `make_bandpass_pair` (two cascaded 2nd-order biquads = 4th-order Butterworth 1–45 Hz), `notch_filter_iir`, `dual_notch` (50 Hz + 60 Hz) |
+| `filters.rs` | `zscore_clip` (outliers replaced with the channel median — deliberately *not* Artifact Subspace Reconstruction), `demean`, `butter_bandpass_sections` / `make_bandpass` (four cascaded biquads = 4th-order Butterworth 1–45 Hz, designed via analog-prototype → bandpass pole transform → bilinear transform and verified against `scipy.signal.butter`), `notch_filter_iir`, `dual_notch` (50 Hz + 60 Hz) |
 | `nlms.rs` | Adaptive NLMS powerline notch. Builds a reference matrix from 6 harmonics of the mains frequency, estimates the noise by dot product, subtracts it and updates weights. Filter state (weights, reference history, phases) persists across chunks so there is no re-convergence gap. A derivative gate freezes learning during EMG transients, and a **2.5 s death-lock timeout** (640 samples @ 256 Hz) force-resets the weights if the gate ever stays closed |
 | `features.rs` | `welch_psd` (Hanning window, `nfft=1024` → 0.25 Hz resolution), `band_power`, `find_iaf` (peak within 7–13 Hz), `get_iaf_bands`, `compute_tbr`, `tbr_to_focus` (normalized against a rolling baseline) |
 | `artifacts.rs` | `detect_emg`, `detect_blinks` (stateful), `powerline_antenna_check` (flags a mains-frequency peak that is more likely antenna pickup than brain activity), `imu_motion_mask` |
 | `sleep_pipeline.rs` | `SleepPipeline` / `EpochResult` — epoch-wise scoring for sleep-stage work |
-| `mod.rs` | `SignalProcessor` — stateful engine; per-channel filter pairs and rolling windows, `DspSnapshot` / `BandPowers` output, `MindState` classification |
+| `mod.rs` | `SignalProcessor` — stateful engine; per-channel filter cascades and rolling windows, `DspSnapshot` / `BandPowers` output, `MindState` classification |
 
 The V2.3 Python pipeline this replaces is still in the tree (`production_server.py`) and is the reference implementation the Rust modules were ported from — the port is annotated line-by-line in each file.
 
@@ -224,7 +224,7 @@ BUILD_EXE.bat                  # PyInstaller via focusflow.spec → dist/FocusFl
 - `aiohttp` streaming server: 30 REST endpoints + 20 Hz SSE live feed
 - Session management with PDF report generation, plus school/class/student roster endpoints
 - PyInstaller single-file Windows build
-- 30 Rust unit tests + 28 Python DSP tests
+- 36 Rust unit tests + 28 Python DSP tests
 
 **In progress / not implemented**
 

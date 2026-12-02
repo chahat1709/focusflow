@@ -72,12 +72,12 @@ pub enum MindState {
 
 /// The stateful DSP engine.
 /// Maintains filter states and rolling windows across chunks.
-/// Each channel has its own bandpass filter pair (4th-order = 2 cascaded biquads)
+/// Each channel has its own bandpass cascade (4th-order = 4 cascaded biquads)
 /// and its own rolling sample window.
 pub struct SignalProcessor {
     pub fs: f64,
-    /// Two cascaded biquad sections per channel (4th-order Butterworth 1-45Hz)
-    pub filters: HashMap<Channel, (filters::IirFilter, filters::IirFilter)>,
+    /// Cascaded biquad sections per channel (4th-order Butterworth 1-45Hz)
+    pub filters: HashMap<Channel, Vec<filters::IirFilter>>,
     /// Rolling sample window per channel (1024 samples = 4 seconds @ 256Hz)
     pub windows: HashMap<Channel, VecDeque<f64>>,
     /// How many new samples have arrived since the last FFT computation
@@ -147,9 +147,9 @@ impl SignalProcessor {
         let mut samples_since_fft = HashMap::new();
 
         for ch in [Channel::TP9, Channel::AF7, Channel::AF8, Channel::TP10].iter() {
-            // Create two cascaded biquad sections for 4th-order bandpass
-            let pair = filters::make_bandpass_pair(1.0, 45.0, fs);
-            filters_map.insert(*ch, pair);
+            // Create the biquad cascade for the 4th-order Butterworth bandpass
+            let chain = filters::make_bandpass(1.0, 45.0, fs);
+            filters_map.insert(*ch, chain);
             windows.insert(*ch, VecDeque::with_capacity(window_size));
             samples_since_fft.insert(*ch, 0usize);
         }
@@ -183,9 +183,10 @@ impl SignalProcessor {
         // 1. Filter and buffer ALL samples from this chunk into the correct channel
         let n_new = chunk.samples_uv.len();
         for &sample in &chunk.samples_uv {
-            let filtered = if let Some((f1, f2)) = self.filters.get_mut(&dsp_channel) {
-                let s1 = f1.process_sample(sample);
-                f2.process_sample(s1)
+            let filtered = if let Some(chain) = self.filters.get_mut(&dsp_channel) {
+                chain
+                    .iter_mut()
+                    .fold(sample, |x, section| section.process_sample(x))
             } else {
                 sample
             };

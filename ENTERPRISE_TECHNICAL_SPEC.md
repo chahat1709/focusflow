@@ -26,7 +26,7 @@ The system employs an industrial-grade BLE stack to interface with the Interaxon
 ## 3. Core Logic & Algorithms
 The "DSP engine" uses signal processing (Digital Signal Processing) to keep the output scientifically defensible.
 
-*   **Signal Conditioning**: 4th-order Butterworth Bandpass filter (1-45Hz) combined with a 50Hz Notch filter to eradicate DC offset and AC hum.
+*   **Signal Conditioning**: 4th-order Butterworth Bandpass filter (1-45Hz, four cascaded biquads, designed via analog-prototype → bandpass pole transform → bilinear transform and verified against `scipy.signal.butter`) combined with a dual 50Hz + 60Hz Notch filter to eradicate DC offset and AC hum.
 *   **Common Average Reference (CAR)**: Advanced spatial filtering to eliminate global common-mode noise across the scalp.
 *   **Welch PSD Estimation**: Implements Hann Windowing with 50% overlap for superior Power Spectral Density estimation, reducing variance in focus metrics.
 *   **Focus Metric calculation**: A weighted spectral ratio algorithm—`Beta Power / (Alpha + Theta)`—normalized against a 10-second rolling Z-score baseline for individualized calibration.

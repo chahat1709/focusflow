@@ -3,158 +3,373 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FocusFlow — Real-time EEG neurofeedback for Muse 2</title>
-<meta name="description" content="FocusFlow streams raw EEG from an Interaxon Muse 2 over Bluetooth Low Energy and runs the signal-processing pipeline natively in Rust — adaptive NLMS powerline rejection, Welch PSD, and a Theta/Beta focus metric.">
+<title>FocusFlow — EEG neurofeedback engineered in Rust</title>
+<meta name="description" content="FocusFlow streams raw EEG from an Interaxon Muse 2 over Bluetooth Low Energy and runs the signal-processing pipeline natively in Rust — Butterworth bandpass, dual mains notch, Welch PSD and a Theta/Beta focus metric. Every number on this page is measured from the shipped code.">
+<meta name="theme-color" content="#06090b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1115'/%3E%3Cpath d='M5 16h3.6l2.1-7.4L14.6 23l2.6-13 2.4 8.2 1.6-2.2H27' stroke='%23ffb648' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta property="og:title" content="FocusFlow — EEG neurofeedback engineered in Rust">
+<meta property="og:description" content="256 Hz · 4 channels · 12-bit ADC · a 4th-order Butterworth bandpass measured at −3 dB on 1.00 and 44.98 Hz.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&family=Martian+Mono:wght@300..800&display=swap" rel="stylesheet">
+<script>document.documentElement.className += ' js';</script>
 <style>
-  :root{
-    --bg:#061019;
-    --bg-2:#0a1826;
-    --panel:#0d2032;
-    --panel-2:#122a3f;
-    --line:#1d3d55;
-    --teal:#2dd4bf;
-    --teal-dim:#14b8a6;
-    --sky:#7dd3fc;
-    --amber:#fcd34d;
-    --violet:#a78bfa;
-    --text:#e8f1f7;
-    --muted:#93aec2;
-    --mono:"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
-    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0;background:var(--bg);color:var(--text);
-    font-family:var(--sans);font-size:16px;line-height:1.65;
-    -webkit-font-smoothing:antialiased;
-  }
-  a{color:var(--teal);text-decoration:none}
-  a:hover{text-decoration:underline}
-  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+/* ═══════════════════════════════════════════════════════════════
+   FOCUSFLOW — laboratory instrument
+   phosphor amber · cyan annotation · mono telemetry
+   ═══════════════════════════════════════════════════════════════ */
+:root{
+  --ink:#06090b;
+  --panel:#0b1115;
+  --panel-2:#101a1f;
+  --panel-3:#16232a;
+  --rule:#1b2930;
+  --rule-2:#273b45;
+  --amber:#ffb648;
+  --amber-2:#ffd79a;
+  --amber-dim:#8a6023;
+  --cyan:#5ad4e0;
+  --cyan-dim:#2b6f78;
+  --green:#7ee2a8;
+  --red:#ff7d7d;
+  --text:#e9f1f4;
+  --muted:#9db1bb;
+  --dim:#6b818c;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --sans:"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
+  --label:"Martian Mono",var(--mono);
+  --wrap:1200px;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--ink);color:var(--text);
+  font-family:var(--sans);font-size:16px;line-height:1.62;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+h1,h2,h3,h4{font-weight:400}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:.88em;color:var(--amber-2)}
+img,canvas,svg{display:block;max-width:100%}
+::selection{background:var(--amber);color:#101010}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:4px}
 
-  /* ── nav ── */
-  header.nav{
-    position:sticky;top:0;z-index:50;
-    background:rgba(6,16,25,.88);backdrop-filter:blur(12px);
-    border-bottom:1px solid var(--line);
-  }
-  .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:62px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;color:var(--text)}
-  .brand:hover{text-decoration:none}
-  .brand .dot{
-    width:9px;height:9px;border-radius:50%;background:var(--teal);
-    box-shadow:0 0 12px var(--teal);
-  }
-  .nav nav{display:flex;gap:22px;align-items:center;font-size:14px}
-  .nav nav a{color:var(--muted)}
-  .nav nav a:hover{color:var(--text);text-decoration:none}
-  @media(max-width:760px){.nav nav a:not(.btn){display:none}}
+.grain{
+  position:fixed;inset:0;z-index:900;pointer-events:none;opacity:.04;
+  mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 28px}
 
-  .btn{
-    display:inline-flex;align-items:center;gap:8px;
-    padding:9px 16px;border-radius:9px;border:1px solid var(--line);
-    background:var(--panel-2);color:var(--text);font-size:14px;font-weight:600;
-    font-family:var(--sans);cursor:pointer;transition:.15s;
-  }
-  .btn:hover{border-color:var(--teal-dim);background:#16344c;text-decoration:none}
-  .btn.primary{background:var(--teal);border-color:var(--teal);color:#04211d}
-  .btn.primary:hover{background:#5eead4;color:#04211d}
-  .btn.ghost{background:transparent}
+/* ── typography helpers ─────────────────────────────────────── */
+.label{
+  font-family:var(--label);font-size:10.5px;font-weight:400;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
+}
+.label--amber{color:var(--amber)}
+.label--cyan{color:var(--cyan)}
+.mono{font-family:var(--mono)}
 
-  /* ── hero ── */
-  .hero{padding:76px 0 56px;position:relative;overflow:hidden}
-  .hero::before{
-    content:"";position:absolute;inset:-40% 30% auto -20%;height:520px;
-    background:radial-gradient(circle at 50% 50%,rgba(45,212,191,.16),transparent 62%);
-    pointer-events:none;
-  }
-  .eyebrow{
-    display:inline-flex;align-items:center;gap:9px;
-    font-family:var(--mono);font-size:12px;letter-spacing:.09em;text-transform:uppercase;
-    color:var(--teal);background:rgba(45,212,191,.09);
-    border:1px solid rgba(45,212,191,.25);border-radius:999px;padding:6px 14px;
-  }
-  h1{
-    font-size:clamp(34px,6vw,58px);line-height:1.06;letter-spacing:-.03em;
-    margin:22px 0 18px;font-weight:800;max-width:17ch;
-  }
-  h1 .grad{background:linear-gradient(120deg,#fff 20%,var(--teal) 92%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-  .lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0 0 30px}
-  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:42px}
+/* ── nav ─────────────────────────────────────────────────────── */
+header.nav{
+  position:sticky;top:0;z-index:80;
+  background:rgba(6,9,11,.82);backdrop-filter:blur(14px) saturate(140%);
+  border-bottom:1px solid var(--rule);
+}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:20px}
+.brand{display:flex;align-items:center;gap:11px;color:var(--text);font-weight:600;letter-spacing:-.01em}
+.brand:hover{text-decoration:none}
+.brand svg{width:26px;height:26px;flex:none}
+.nav nav{display:flex;align-items:center;gap:26px}
+.nav nav a{color:var(--muted);font-size:14.5px}
+.nav nav a:hover{color:var(--text);text-decoration:none}
+.nav nav a.active{color:var(--amber)}
+@media(max-width:900px){.nav nav a:not(.btn){display:none}}
 
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-  .stat{background:var(--bg-2);padding:20px 18px}
-  .stat b{display:block;font-family:var(--mono);font-size:24px;color:var(--teal);letter-spacing:-.02em}
-  .stat span{display:block;font-size:12.5px;color:var(--muted);margin-top:4px}
-  @media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+.btn{
+  display:inline-flex;align-items:center;gap:9px;
+  padding:9px 16px;border-radius:8px;border:1px solid var(--rule-2);
+  background:var(--panel-2);color:var(--text);
+  font-size:14px;font-weight:600;font-family:var(--sans);cursor:pointer;
+  transition:border-color .16s ease,background .16s ease,transform .16s ease;
+}
+.btn:hover{border-color:var(--amber-dim);background:var(--panel-3);text-decoration:none;transform:translateY(-1px)}
+.btn--primary{background:var(--amber);border-color:var(--amber);color:#171005}
+.btn--primary:hover{background:var(--amber-2);border-color:var(--amber-2);color:#171005}
+.btn--ghost{background:transparent}
+.btn[aria-pressed="true"]{border-color:var(--cyan);color:var(--cyan)}
 
-  /* ── sections ── */
-  section{padding:60px 0;border-top:1px solid var(--line)}
-  h2{font-size:28px;letter-spacing:-.02em;margin:0 0 8px;font-weight:750}
-  .sub{color:var(--muted);margin:0 0 32px;max-width:70ch;font-size:15.5px}
-  h3{font-size:17px;margin:0 0 8px;font-weight:700;letter-spacing:-.01em}
+/* ── hero ────────────────────────────────────────────────────── */
+.hero{position:relative;padding:76px 0 66px;overflow:hidden}
+.hero::before{
+  content:"";position:absolute;inset:-30% -10% auto -30%;height:760px;pointer-events:none;
+  background:
+    radial-gradient(46% 52% at 22% 40%,rgba(255,182,72,.11),transparent 68%),
+    radial-gradient(40% 48% at 78% 18%,rgba(90,212,224,.08),transparent 70%);
+}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,.84fr);gap:56px;align-items:start}
+@media(max-width:1000px){.hero .wrap{grid-template-columns:1fr;gap:42px}}
 
-  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-  @media(max-width:860px){.cards{grid-template-columns:1fr}}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px}
-  .card .ico{
-    width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
-    background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.22);
-    color:var(--teal);font-family:var(--mono);font-size:13px;font-weight:700;margin-bottom:14px;
-  }
-  .card p{margin:0;color:var(--muted);font-size:14.5px}
-  .card code{font-family:var(--mono);font-size:12.5px;color:var(--sky);background:rgba(125,211,252,.09);padding:1px 6px;border-radius:5px}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;
+  font-family:var(--label);font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;
+  color:var(--amber);background:rgba(255,182,72,.07);
+  border:1px solid rgba(255,182,72,.26);border-radius:999px;padding:6px 13px;
+}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 0 rgba(255,182,72,.55);animation:pulse 2.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,182,72,.5)}70%{box-shadow:0 0 0 9px rgba(255,182,72,0)}100%{box-shadow:0 0 0 0 rgba(255,182,72,0)}}
 
-  /* ── pipeline ── */
-  .pipe{display:flex;flex-direction:column;gap:0}
-  .step{display:grid;grid-template-columns:210px 1fr;gap:24px;align-items:start;padding:20px 0;border-top:1px solid var(--line)}
-  .step:first-child{border-top:0}
-  .step .name{font-family:var(--mono);font-size:13px;color:var(--teal);letter-spacing:.02em}
-  .step .name small{display:block;color:var(--muted);font-family:var(--sans);font-size:12px;margin-top:5px;letter-spacing:0}
-  .step .body{color:var(--muted);font-size:14.5px}
-  .step .body b{color:var(--text);font-weight:650}
-  @media(max-width:760px){.step{grid-template-columns:1fr;gap:8px}}
+h1{
+  font-family:var(--display);
+  font-size:clamp(42px,6.4vw,76px);line-height:1.02;letter-spacing:-.02em;
+  margin:24px 0 20px;
+}
+h1 em{font-style:italic;color:var(--amber)}
+h1 .thin{color:var(--muted)}
+.lede{font-size:18.5px;color:var(--muted);max-width:56ch;margin:0 0 30px}
+.lede b{color:var(--text);font-weight:600}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 40px}
 
-  /* ── stack ── */
-  .stack{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-  @media(max-width:760px){.stack{grid-template-columns:1fr}}
-  .stack div{background:var(--bg-2);padding:18px 20px}
-  .stack dt{font-family:var(--mono);font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
-  .stack dd{margin:7px 0 0;font-size:14.5px}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
+.strip div{background:var(--panel);padding:16px 16px 15px}
+.strip b{display:block;font-family:var(--mono);font-size:21px;font-weight:500;color:var(--amber);letter-spacing:-.02em}
+.strip span{display:block;font-family:var(--label);font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);margin-top:6px}
+@media(max-width:620px){.strip{grid-template-columns:repeat(2,1fr)}}
 
-  /* ── note ── */
-  .note{
-    background:rgba(252,211,77,.06);border:1px solid rgba(252,211,77,.24);
-    border-radius:12px;padding:22px 24px;
-  }
-  .note h3{color:var(--amber)}
-  .note p{margin:0;color:var(--muted);font-size:14.5px}
-  .note strong{color:var(--text)}
+/* ── instrument nameplate ────────────────────────────────────── */
+.plate{
+  border:1px solid var(--rule-2);border-radius:var(--r);
+  background:linear-gradient(180deg,var(--panel-2),var(--panel));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 24px 60px -32px #000;
+  overflow:hidden;
+}
+.plate-head{
+  display:flex;align-items:center;gap:10px;
+  padding:11px 16px;border-bottom:1px solid var(--rule);
+  background:rgba(0,0,0,.28);
+}
+.plate-head .id{
+  font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.06em;
+  color:#171005;background:var(--amber);padding:2px 7px;border-radius:4px;
+}
+.plate-head .t{font-family:var(--label);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.plate-head .led{margin-left:auto;display:flex;align-items:center;gap:7px;font-family:var(--label);font-size:9.5px;letter-spacing:.14em;color:var(--dim)}
+.plate-head .led i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 9px var(--green)}
+.plate dl{margin:0;padding:6px 0}
+.plate dl > div{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:7px 16px;border-bottom:1px solid rgba(27,41,48,.7)}
+.plate dl > div:last-child{border-bottom:0}
+.plate dt{font-family:var(--label);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.plate dd{margin:0;font-family:var(--mono);font-size:13px;color:var(--text);white-space:nowrap}
+.plate dd em{font-style:normal;color:var(--dim);font-size:11px;margin-left:3px}
+.plate-foot{
+  padding:10px 16px;border-top:1px solid var(--rule);background:rgba(0,0,0,.22);
+  font-family:var(--label);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
+  display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+.plate-foot b{color:var(--green);font-weight:400}
 
-  .links{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-  @media(max-width:700px){.links{grid-template-columns:1fr}}
-  .linkcard{
-    display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;
-    transition:.15s;
-  }
-  .linkcard:hover{border-color:var(--teal-dim);transform:translateY(-2px);text-decoration:none}
-  .linkcard b{display:block;color:var(--text);font-size:15.5px;margin-bottom:5px}
-  .linkcard span{color:var(--muted);font-size:13.5px}
+/* ── sections ────────────────────────────────────────────────── */
+section{padding:74px 0;border-top:1px solid var(--rule)}
+.sec-head{max-width:78ch;margin-bottom:38px}
+.sec-head h2{
+  font-family:var(--display);font-size:clamp(30px,3.7vw,44px);line-height:1.08;
+  letter-spacing:-.015em;margin:14px 0 12px;
+}
+.sec-head .sub{color:var(--muted);font-size:16.5px;margin:0;max-width:70ch}
+.sec-head .sub b{color:var(--text);font-weight:600}
 
-  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:13.5px}
-  footer .wrap{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center}
-  footer code{font-family:var(--mono);color:var(--muted)}
+/* ── bench ───────────────────────────────────────────────────── */
+.bench{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,300px);
+  gap:16px;align-items:stretch;
+}
+@media(max-width:1080px){.bench{grid-template-columns:1fr 1fr}}
+@media(max-width:720px){.bench{grid-template-columns:1fr}}
+
+.scope{
+  position:relative;border:1px solid var(--rule-2);border-radius:var(--r);
+  background:radial-gradient(120% 95% at 50% 0%,#0e171c 0%,#060a0d 72%);
+  box-shadow:inset 0 0 70px rgba(0,0,0,.65);
+  overflow:hidden;display:flex;flex-direction:column;
+}
+.scope::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgba(255,255,255,.022) 0 1px,transparent 1px 3px);
+}
+.scope-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 13px;border-bottom:1px solid var(--rule);
+  font-family:var(--label);font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);
+  background:rgba(0,0,0,.25);
+}
+.scope-head .r{color:var(--cyan)}
+.scope canvas{width:100%;height:260px;display:block}
+.scope-foot{
+  padding:8px 13px;border-top:1px solid var(--rule);
+  font-family:var(--mono);font-size:10.5px;color:var(--dim);
+  display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:rgba(0,0,0,.2);
+}
+.scope-foot b{color:var(--muted);font-weight:500}
+.scope--wide{grid-column:1/-1}
+
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-family:var(--label);font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:16px;height:2px;border-radius:2px;background:var(--amber)}
+.legend i.c{background:var(--cyan)}
+.legend i.g{background:var(--green)}
+.legend i.r{background:var(--red)}
+
+/* ── readout panel ───────────────────────────────────────────── */
+.readout{border:1px solid var(--rule-2);border-radius:var(--r);background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
+.readout .rhead{padding:9px 13px;border-bottom:1px solid var(--rule);font-family:var(--label);font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);background:rgba(0,0,0,.25)}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule)}
+.rgrid > div{background:var(--panel);padding:11px 13px}
+.rgrid dt{font-family:var(--label);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.rgrid dd{margin:4px 0 0;font-family:var(--mono);font-size:17px;color:var(--text);letter-spacing:-.02em}
+.rgrid dd small{font-size:10px;color:var(--dim);margin-left:3px}
+.rgrid dd.good{color:var(--green)}
+.rgrid dd.bad{color:var(--red)}
+.rgrid dd.accent{color:var(--amber)}
+
+.meters{padding:13px;display:flex;flex-direction:column;gap:9px;border-top:1px solid var(--rule)}
+.meter{display:grid;grid-template-columns:54px 1fr 46px;align-items:center;gap:9px}
+.meter span{font-family:var(--label);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.meter .track{height:5px;background:var(--panel-3);border-radius:3px;overflow:hidden}
+.meter .fill{height:100%;width:0;border-radius:3px;background:var(--amber);transition:width .22s ease}
+.meter .fill.a{background:var(--cyan)}
+.meter .fill.b{background:var(--green)}
+.meter .fill.g{background:var(--dim)}
+.meter b{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:right;font-weight:500}
+
+.controls{padding:13px;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:11px;background:rgba(0,0,0,.18)}
+.ctl{display:flex;flex-direction:column;gap:5px}
+.ctl label{display:flex;justify-content:space-between;font-family:var(--label);font-size:9px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim)}
+.ctl label b{font-family:var(--mono);color:var(--amber);font-weight:500;letter-spacing:0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:var(--panel-3);border-radius:2px}
+input[type=range]::-moz-range-track{height:3px;background:var(--panel-3);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--amber);margin-top:-5px;border:2px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--amber);border:2px solid var(--ink)}
+.ctl-row{display:flex;gap:8px}
+.ctl-row .btn{flex:1;justify-content:center;padding:8px 10px;font-size:13px}
+
+/* ── chain strip ─────────────────────────────────────────────── */
+.chain{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.chain div{
+  border:1px solid var(--rule);border-radius:6px;background:var(--panel);
+  padding:7px 11px;font-family:var(--mono);font-size:11px;color:var(--muted);
+}
+.chain div b{color:var(--amber);font-weight:500}
+.chain div i{font-style:normal;color:var(--dim);margin:0 6px}
+
+/* ── filter cards ────────────────────────────────────────────── */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:900px){.cards{grid-template-columns:1fr}}
+.card{border:1px solid var(--rule);border-radius:var(--r);background:var(--panel);padding:22px}
+.card h3{font-family:var(--sans);font-weight:600;font-size:16.5px;margin:0 0 9px;letter-spacing:-.01em}
+.card p{margin:0;color:var(--muted);font-size:14.5px}
+.card p + p{margin-top:10px}
+.card .k{
+  display:inline-block;font-family:var(--label);font-size:9.5px;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--cyan);margin-bottom:12px;
+}
+
+/* ── pipeline ────────────────────────────────────────────────── */
+.pipe{border-top:1px solid var(--rule)}
+.step{display:grid;grid-template-columns:230px minmax(0,1fr);gap:30px;padding:24px 0;border-bottom:1px solid var(--rule)}
+@media(max-width:820px){.step{grid-template-columns:1fr;gap:10px}}
+.step .name{font-family:var(--mono);font-size:12.5px;color:var(--amber)}
+.step .name small{display:block;font-family:var(--label);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-top:7px}
+.step .body{color:var(--muted);font-size:15px}
+.step .body b{color:var(--text);font-weight:600}
+.step .body code{background:rgba(255,182,72,.08);padding:1px 6px;border-radius:4px}
+
+/* ── verification table ──────────────────────────────────────── */
+.vtable{width:100%;border-collapse:collapse;font-size:14px}
+.vtable caption{text-align:left;color:var(--muted);font-size:15px;padding-bottom:16px;max-width:72ch}
+.vtable th,.vtable td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--rule);vertical-align:top}
+.vtable thead th{
+  font-family:var(--label);font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--dim);font-weight:400;border-bottom-color:var(--rule-2);white-space:nowrap;
+}
+.vtable tbody td:first-child{font-family:var(--mono);font-size:12.5px;color:var(--text);white-space:nowrap}
+.vtable tbody td:nth-child(2){font-family:var(--mono);font-size:12px;color:var(--cyan)}
+.vtable tbody td:last-child{color:var(--muted);font-size:13.5px}
+.vtable tbody tr:hover{background:rgba(255,182,72,.035)}
+.vwrap{overflow-x:auto;border:1px solid var(--rule);border-radius:var(--r);background:var(--panel)}
+
+/* ── stack ───────────────────────────────────────────────────── */
+.stack{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden;margin-top:26px}
+@media(max-width:720px){.stack{grid-template-columns:1fr}}
+.stack div{background:var(--panel);padding:18px 20px}
+.stack dt{font-family:var(--label);font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim)}
+.stack dd{margin:7px 0 0;font-size:14.5px;color:var(--muted)}
+
+/* ── scope note ──────────────────────────────────────────────── */
+.note{
+  border:1px solid rgba(255,182,72,.28);border-left-width:3px;border-radius:var(--r);
+  background:linear-gradient(180deg,rgba(255,182,72,.07),rgba(255,182,72,.03));
+  padding:24px 26px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;
+}
+.note h3{font-family:var(--sans);font-weight:600;font-size:17px;color:var(--amber);margin:0}
+.note p{margin:0;color:var(--muted);font-size:15px;max-width:76ch}
+.note strong{color:var(--text);font-weight:600}
+
+/* ── links ───────────────────────────────────────────────────── */
+.links{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(max-width:700px){.links{grid-template-columns:1fr}}
+.linkcard{
+  display:block;border:1px solid var(--rule);border-radius:var(--r);background:var(--panel);
+  padding:20px 22px;transition:border-color .16s ease,transform .16s ease,background .16s ease;
+}
+.linkcard:hover{border-color:var(--amber-dim);background:var(--panel-2);transform:translateY(-2px);text-decoration:none}
+.linkcard b{display:block;color:var(--text);font-size:16px;font-weight:600;margin-bottom:5px}
+.linkcard span{color:var(--muted);font-size:13.5px}
+.linkcard .u{font-family:var(--mono);font-size:11.5px;color:var(--dim);display:block;margin-top:9px;word-break:break-all}
+
+/* ── footer ──────────────────────────────────────────────────── */
+footer{border-top:1px solid var(--rule);padding:36px 0 44px;color:var(--dim);font-size:13.5px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+footer a{color:var(--muted)}
+footer a:hover{color:var(--amber)}
+footer code{color:var(--dim)}
+
+/* ── reveal ──────────────────────────────────────────────────── */
+/* Hidden only when JS is running AND the observer has not fired, so the page
+   can never end up with invisible content (no-JS, print, failed script). */
+.js .reveal{opacity:0;transform:translateY(14px);transition:opacity .7s cubic-bezier(.2,.7,.3,1),transform .7s cubic-bezier(.2,.7,.3,1)}
+.js .reveal.in{opacity:1;transform:none}
+
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .js .reveal{opacity:1;transform:none}
+}
 </style>
 </head>
 <body>
+<div class="grain" aria-hidden="true"></div>
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="./"><span class="dot"></span>FocusFlow</a>
+    <a class="brand" href="./" aria-label="FocusFlow home">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" rx="7" stroke="#273b45" fill="#0b1115"/>
+        <path d="M5 16h3.6l2.1-7.4L14.6 23l2.6-13 2.4 8.2 1.6-2.2H27"
+              stroke="#ffb648" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      FocusFlow
+    </a>
     <nav>
-      <a href="#pipeline">Pipeline</a>
-      <a href="#stack">Stack</a>
+      <a href="#bench">Live bench</a>
+      <a href="#filter">The filter</a>
+      <a href="#pipeline">Signal path</a>
+      <a href="#verify">Verification</a>
       <a href="dashboard.html">Dashboard UI</a>
       <a href="architecture.html">Architecture</a>
       <a class="btn" href="https://github.com/chahat1709/focusflow">GitHub</a>
@@ -162,160 +377,396 @@
   </div>
 </header>
 
-<div class="hero">
+<main>
+
+<!-- ══ HERO ══════════════════════════════════════════════════════ -->
+<section class="hero" style="border-top:0">
   <div class="wrap">
-    <span class="eyebrow"><span class="dot" style="width:7px;height:7px"></span>Muse 2 · Bluetooth LE · 256 Hz</span>
-    <h1>Real-time EEG neurofeedback, <span class="grad">processed natively in Rust.</span></h1>
-    <p class="lede">
-      FocusFlow streams raw EEG from an Interaxon Muse 2 over Bluetooth Low Energy, runs the
-      conditioning and feature-extraction pipeline natively, and turns band power into a live
-      focus metric. No vendor SDK, no cloud dependency, no polling.
-    </p>
-    <div class="cta">
-      <a class="btn primary" href="dashboard.html">Open the dashboard UI</a>
-      <a class="btn" href="architecture.html">Read the architecture</a>
-      <a class="btn ghost" href="https://github.com/chahat1709/focusflow">Source on GitHub</a>
+    <div>
+      <span class="eyebrow"><span class="pulse" aria-hidden="true"></span>Muse 2 · Bluetooth LE · 256 Hz</span>
+      <h1>An EEG instrument,<br><em>not a dashboard mockup.</em><br><span class="thin">Every number on this page is measured from the shipped code.</span></h1>
+      <p class="lede">
+        FocusFlow streams raw EEG from an Interaxon Muse 2 over Bluetooth Low Energy and runs the
+        whole conditioning chain natively in <b>Rust</b> — Butterworth bandpass, dual mains notch,
+        Welch PSD, artifact gates, a Theta/Beta focus metric. <b>No vendor SDK. No cloud. No polling.</b>
+      </p>
+      <div class="cta">
+        <a class="btn btn--primary" href="#bench">Run the bench below</a>
+        <a class="btn" href="dashboard.html">Open the dashboard UI</a>
+        <a class="btn btn--ghost" href="https://github.com/chahat1709/focusflow">Source on GitHub</a>
+      </div>
+      <div class="strip">
+        <div><b>256 Hz</b><span>Native sample rate</span></div>
+        <div><b>4</b><span>EEG channels</span></div>
+        <div><b>0.25 Hz</b><span>PSD bin width</span></div>
+        <div><b>36 + 28</b><span>Rust + Python tests in CI</span></div>
+      </div>
     </div>
 
-    <div class="stats">
-      <div class="stat"><b>256 Hz</b><span>Native sample rate · 4 EEG channels</span></div>
-      <div class="stat"><b>12-bit</b><span>ADC decoded to microvolts in Rust</span></div>
-      <div class="stat"><b>30</b><span>Rust unit tests · all passing in CI</span></div>
-      <div class="stat"><b>28</b><span>Python DSP tests over the reference pipeline</span></div>
+    <aside class="plate" aria-label="FocusFlow V3 instrument specification">
+      <div class="plate-head">
+        <span class="id">FF·V3</span>
+        <span class="t">DSP core — nameplate</span>
+        <span class="led"><i aria-hidden="true"></i>online</span>
+      </div>
+      <dl>
+        <div><dt>Sample rate</dt><dd>256<em>Hz</em></dd></div>
+        <div><dt>Channels</dt><dd>4<em>TP9 AF7 AF8 TP10</em></dd></div>
+        <div><dt>ADC</dt><dd>12<em>bit</em></dd></div>
+        <div><dt>Packet</dt><dd>20<em>byte → 12 samples</em></dd></div>
+        <div><dt>Bandpass</dt><dd>1–45<em>Hz</em></dd></div>
+        <div><dt>Filter order</dt><dd>4<em>th · 4 biquads</em></dd></div>
+        <div><dt>Notch</dt><dd>50 + 60<em>Hz · Q 30</em></dd></div>
+        <div><dt>PSD</dt><dd>1024<em>pt · Hanning</em></dd></div>
+        <div><dt>IAF window</dt><dd>7–13<em>Hz</em></dd></div>
+        <div><dt>NLMS</dt><dd>6<em>harmonics</em></dd></div>
+        <div><dt>Death lock</dt><dd>2.5<em>s · 640 samples</em></dd></div>
+        <div><dt>Feed</dt><dd>20<em>Hz SSE</em></dd></div>
+      </dl>
+      <div class="plate-foot"><span>SQLite · 4 tables</span><span><b>36</b> rust · <b>28</b> python</span></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ══ LIVE BENCH ═════════════════════════════════════════════════ -->
+<section id="bench">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="label label--amber">01 / Live bench</span>
+      <h2>The shipped DSP, running in your browser.</h2>
+      <p class="sub">
+        A synthetic AF7 trace is pushed through the <b>same algorithms and the same coefficients</b>
+        as the Rust build — the biquad cascade is read from
+        <code>assets/filter_response.json</code>, which is generated from the shipped Rust design
+        and validated against <code>scipy.signal.butter</code> on every build. Move the sliders:
+        the band, the notch and the artifact gates all react.
+      </p>
+    </div>
+
+    <div class="bench reveal">
+      <div class="scope">
+        <div class="scope-head"><span>CH1 · AF7 · time domain</span><span class="r">µV</span></div>
+        <canvas id="trace" role="img" aria-label="Oscilloscope trace showing the raw synthetic EEG in cyan and the conditioned output in amber."></canvas>
+        <div class="scope-foot"><span>raw <b id="ft-raw">—</b></span><span>filtered <b id="ft-filt">—</b></span><span>span <b id="ft-span">—</b></span></div>
+      </div>
+
+      <div class="scope">
+        <div class="scope-head"><span>PSD · 0.25 Hz bins</span><span class="r" id="ft-iaf">IAF —</span></div>
+        <canvas id="spectrum" role="img" aria-label="Power spectral density of the conditioned signal, with theta, alpha and beta bands marked."></canvas>
+        <div class="scope-foot"><span>θ <b id="ft-theta">—</b></span><span>α <b id="ft-alpha">—</b></span><span>β <b id="ft-beta">—</b></span><span>γ <b id="ft-gamma">—</b></span></div>
+      </div>
+
+      <div class="readout">
+        <div class="rhead">Telemetry</div>
+        <dl class="rgrid">
+          <div><dt>Focus</dt><dd id="ro-focus" class="accent">0.00</dd></div>
+          <div><dt>TBR</dt><dd id="ro-tbr">0.00</dd></div>
+          <div><dt>Mind state</dt><dd id="ro-mind" style="font-size:14px">—</dd></div>
+          <div><dt>Baseline</dt><dd id="ro-base" style="font-size:14px">calibrating</dd></div>
+          <div><dt>EMG gate</dt><dd id="ro-emg">clear</dd></div>
+          <div><dt>Headband</dt><dd id="ro-hb">on</dd></div>
+        </dl>
+        <div class="meters">
+          <div class="meter"><span>Theta</span><span class="track"><span class="fill" id="m-theta"></span></span><b id="v-theta">0%</b></div>
+          <div class="meter"><span>Alpha</span><span class="track"><span class="fill a" id="m-alpha"></span></span><b id="v-alpha">0%</b></div>
+          <div class="meter"><span>Beta</span><span class="track"><span class="fill b" id="m-beta"></span></span><b id="v-beta">0%</b></div>
+          <div class="meter"><span>Gamma</span><span class="track"><span class="fill g" id="m-gamma"></span></span><b id="v-gamma">0%</b></div>
+        </div>
+        <div class="controls">
+          <div class="ctl-row">
+            <button class="btn" id="run" aria-pressed="false">▶ Run bench</button>
+            <button class="btn" id="clench" aria-pressed="false">Jaw clench</button>
+          </div>
+          <div class="ctl">
+            <label for="s-alpha">Alpha peak <b id="v-alpha-hz">10.0 Hz</b></label>
+            <input type="range" id="s-alpha" min="8" max="12" step="0.25" value="10">
+          </div>
+          <div class="ctl">
+            <label for="s-mains">50 Hz mains <b id="v-mains">24 µV</b></label>
+            <input type="range" id="s-mains" min="0" max="60" step="1" value="24">
+          </div>
+        </div>
+      </div>
+
+      <div class="scope scope--wide">
+        <div class="scope-head"><span>Chain executed per sample</span><span class="r">ported from the Rust modules</span></div>
+        <div style="padding:16px 14px 18px">
+          <div class="chain">
+            <div><b>filters.rs</b><i>·</i>demean</div>
+            <div><b>filters.rs</b><i>·</i>zscore_clip(5.0)</div>
+            <div><b>filters.rs</b><i>·</i>butter_bandpass_sections ×4</div>
+            <div><b>filters.rs</b><i>·</i>dual_notch(50, 60)</div>
+            <div><b>features.rs</b><i>·</i>welch_psd(nfft=1024)</div>
+            <div><b>features.rs</b><i>·</i>find_iaf · get_iaf_bands</div>
+            <div><b>artifacts.rs</b><i>·</i>detect_emg · antenna_check</div>
+            <div><b>features.rs</b><i>·</i>compute_tbr → tbr_to_focus</div>
+          </div>
+          <p style="margin:16px 0 0;font-size:13.5px;color:var(--muted);max-width:86ch">
+            Conditioning order matches the V2.3 reference server (<code>production_server.py</code>);
+            feature extraction is the Rust V3 path (<code>dsp/mod.rs</code>). The Rust desktop app
+            wires the bandpass into its live stream — <code>dual_notch</code> and the adaptive NLMS
+            kernel ship as tested modules. This bench runs both so you can see the full chain.
+            The antenna check reads the <em>pre-notch</em> spectrum: an electrode that has lifted
+            off is invisible once the mains have been notched away.
+            <br><span class="mono" style="font-size:12px;color:var(--dim)">console → focusflow.step(1024) advances the bench one second</span>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend reveal">
+      <span><i></i>conditioned output</span>
+      <span><i class="c"></i>raw input</span>
+      <span><i class="g"></i>band power / gate clear</span>
+      <span><i class="r"></i>artifact gate tripped</span>
     </div>
   </div>
-</div>
+</section>
 
+<!-- ══ THE FILTER ═════════════════════════════════════════════════ -->
+<section id="filter">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="label label--amber">02 / The filter</span>
+      <h2>Measured, not asserted.</h2>
+      <p class="sub">
+        The Rust bandpass is designed the long way — analog Butterworth prototype, lowpass→bandpass
+        pole transform, bilinear transform, conjugate poles paired into four real biquads. That is the
+        same pipeline as <code>scipy.signal.butter</code>, and the script that certifies it
+        (<code>scripts/dsp_truth.py</code>) compares the two transfer functions directly:
+        <b>agreement to 3.6 × 10⁻¹⁵</b>, response agreement to 2.4 × 10⁻¹¹ dB.
+      </p>
+    </div>
+
+    <div class="scope scope--wide reveal">
+      <div class="scope-head"><span>Frequency response · 0–70 Hz · dB</span><span class="r" id="resp-note">loading…</span></div>
+      <canvas id="response" style="height:360px" role="img" aria-label="Measured frequency response of the Rust Butterworth bandpass and of the bandpass plus dual notch."></canvas>
+      <div class="scope-foot">
+        <span>−3 dB <b id="resp-lo">—</b></span>
+        <span>−3 dB <b id="resp-hi">—</b></span>
+        <span>peak <b id="resp-peak">—</b></span>
+        <span>50 Hz <b id="resp-50">—</b></span>
+        <span>60 Hz <b id="resp-60">—</b></span>
+      </div>
+    </div>
+
+    <div class="cards reveal" style="margin-top:26px">
+      <div class="card">
+        <span class="k">Design</span>
+        <h3>Four real biquads</h3>
+        <p>Order 4 means eight digital poles, so the filter is a cascade of four second-order
+          sections — each with its own numerator, so the whole transfer function is a product of
+          stable second-order blocks rather than one fragile eighth-order polynomial.</p>
+        <p>Unity passband gain, zeros at DC and at Nyquist, and a single global gain factor so the
+          passband peak sits at exactly 0.00 dB.</p>
+      </div>
+      <div class="card">
+        <span class="k">Verification</span>
+        <h3>Asserted against scipy</h3>
+        <p><code>scripts/dsp_truth.py</code> designs the filter with the same algorithm, checks the
+          cascade against <code>scipy.signal.butter(4, [1, 45], btype='band', fs=256)</code>, checks
+          every pole is inside the unit circle, then writes
+          <code>docs/assets/filter_response.json</code>.</p>
+        <p>The Rust side carries the same guardrails as unit tests: measured −3 dB points, unity
+          passband gain, stability, and coefficient-level parity with the scipy reference.</p>
+      </div>
+      <div class="card">
+        <span class="k">Rejection</span>
+        <h3>Mains hum, gone</h3>
+        <p>The dual notch is two independent RBJ notches at 50 Hz and 60 Hz with Q = 30, applied in
+          series after the bandpass. Each is ~1.3 Hz wide at the −3 dB points, so it removes the
+          fundamental without touching the 30–45 Hz of the beta band.</p>
+        <p>Measured on an 8192-sample sine through the full chain: <b>−303 dB at 50 Hz</b>,
+          <b>−318 dB at 60 Hz</b>, and the 10 Hz alpha carrier passes at 0.00 dB.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ PIPELINE ════════════════════════════════════════════════════ -->
 <section id="pipeline">
   <div class="wrap">
-    <h2>Signal path</h2>
-    <p class="sub">
-      The hard part of consumer EEG is not reading samples — it is refusing to let artifacts
-      masquerade as brain activity. This is the order the signal actually travels through, and
-      each stage is a separate module with its own tests.
-    </p>
+    <div class="sec-head reveal">
+      <span class="label label--amber">03 / Signal path</span>
+      <h2>Refuse artifacts before they become band power.</h2>
+      <p class="sub">
+        The hard part of consumer EEG is not reading samples — it is refusing to let a jaw clench
+        masquerade as a focus spike. This is the order the signal actually travels through, and every
+        stage is its own module with its own tests.
+      </p>
+    </div>
 
-    <div class="pipe">
+    <div class="pipe reveal">
       <div class="step">
         <div class="name">hardware/muse.rs<small>Bluetooth LE</small></div>
         <div class="body">
           Direct GATT client for the Muse 2 — no vendor SDK. Service <code>0000fe8d…</code>,
           channels <b>TP9 / AF7 / AF8 / TP10</b>. Each 20-byte notification decodes into exactly
-          <b>12 samples</b>: 12-bit ADC → µV via <code>(raw − 2048) × 0.48828125</code>.
+          <b>12 samples</b>: 12-bit ADC → µV via <code>(raw − 2048) × 0.48828125</code>, at
+          <b>256 Hz</b>.
         </div>
       </div>
       <div class="step">
         <div class="name">dsp/artifacts.rs<small>Reject before you filter</small></div>
         <div class="body">
-          EMG detection, stateful blink detection, an IMU motion mask, and a mains-vs-antenna
+          EMG detection by cross-correlating the 40–100 Hz band against 20–30 Hz, stateful blink
+          detection with a subject-relative threshold, an IMU motion mask, and a mains-vs-antenna
           check that distinguishes a real 50/60 Hz signal from electrode antenna pickup.
         </div>
       </div>
       <div class="step">
         <div class="name">dsp/filters.rs<small>Fixed conditioning</small></div>
         <div class="body">
-          Z-score amplitude clip, de-mean, a <b>4th-order Butterworth bandpass (1–45 Hz)</b>
-          built from two cascaded biquads, and a <b>dual 50 Hz + 60 Hz notch</b>.
+          Z-score amplitude clip, de-mean, a <b>4th-order Butterworth bandpass (1–45 Hz)</b> built
+          from four cascaded biquads, and a <b>dual 50 Hz + 60 Hz notch</b>.
         </div>
       </div>
       <div class="step">
         <div class="name">dsp/nlms.rs<small>Adaptive rejection</small></div>
         <div class="body">
-          Adaptive NLMS powerline rejection built from six harmonics of the mains frequency.
-          Filter state persists across chunks so there is no re-convergence gap, and a
-          <b>derivative gate freezes learning during EMG transients</b> so the filter cannot
-          chase a jaw clench. A 2.5 s death-lock timeout force-resets the weights if the gate
-          ever stays closed.
+          Adaptive NLMS powerline rejection built from six harmonics of the mains frequency. Filter
+          state persists across chunks so there is no re-convergence gap, and a
+          <b>derivative gate freezes learning during EMG transients</b> so the filter cannot chase a
+          jaw clench. A <b>2.5 s death-lock timeout</b> (640 samples at 256 Hz) force-resets the
+          weights if the gate ever stays closed.
         </div>
       </div>
       <div class="step">
         <div class="name">dsp/features.rs<small>Band power → focus</small></div>
         <div class="body">
-          Welch PSD (Hanning window, <code>nfft = 1024</code> → 0.25 Hz bins), band power,
-          <b>Individual Alpha Frequency</b> detection (7–13 Hz peak), and a Theta/Beta ratio
-          normalized against a rolling baseline.
+          Welch PSD (Hanning window, <code>nfft = 1024</code> → <b>513 bins at 0.25 Hz</b>), band
+          power, <b>Individual Alpha Frequency</b> detection (7–13 Hz peak), and a Theta/Beta ratio
+          normalized against a rolling baseline into a focus score clamped to
+          <b>[0, 0.95]</b>.
         </div>
       </div>
       <div class="step">
         <div class="name">database / reporting<small>Storage & output</small></div>
         <div class="body">
           Sessions stored locally in SQLite (<code>organizations</code> · <code>users</code> ·
-          <code>sessions</code> · <code>epochs</code>), exported as PDF summaries, and pushed to
-          the dashboard over a <b>20 Hz Server-Sent Events</b> feed.
+          <code>sessions</code> · <code>epochs</code>), exported as PDF summaries, and pushed to the
+          dashboard over a <b>20 Hz Server-Sent Events</b> feed from <b>30 REST routes</b>.
         </div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="stack">
+<!-- ══ VERIFICATION ════════════════════════════════════════════════ -->
+<section id="verify">
   <div class="wrap">
-    <h2>Stack</h2>
-    <p class="sub">Three implementations of the same pipeline, each with a reason to exist.</p>
-
-    <div class="cards">
-      <div class="card">
-        <div class="ico">RS</div>
-        <h3>V3 · Rust + Tauri 2</h3>
-        <p>The current pipeline. Native DSP and BLE behind a <code>tauri</code> desktop shell,
-          with <code>btleplug</code>, <code>rustfft</code>, <code>ndarray</code> and
-          <code>sqlx</code> (SQLite). This is where the unit tests live.</p>
-      </div>
-      <div class="card">
-        <div class="ico">PY</div>
-        <h3>V2.3 · Python + aiohttp</h3>
-        <p>The reference implementation the Rust modules were ported from. An
-          <code>aiohttp</code> server with 30 REST routes, a 20 Hz SSE stream, Supabase
-          persistence and PDF reporting. Still the fastest path to iterate on DSP.</p>
-      </div>
-      <div class="card">
-        <div class="ico">JS</div>
-        <h3>Dashboard · vanilla ES6</h3>
-        <p>No framework. Chart.js, Tailwind and Three.js are vendored locally so the dashboard
-          runs with no network dependency. The build is a ~34 kB bundle with no framework
-          runtime.</p>
-      </div>
+    <div class="sec-head reveal">
+      <span class="label label--amber">04 / Verification</span>
+      <h2>Every claim, and where it comes from.</h2>
+      <p class="sub">
+        No marketing numbers. Each figure below is either read straight out of the source or measured
+        by the certification script, and the source is named.
+      </p>
     </div>
 
-    <div style="margin-top:26px">
-      <dl class="stack">
-        <div><dt>Signal processing</dt><dd>Butterworth bandpass · dual notch · adaptive NLMS · Welch PSD · Savitzky–Golay</dd></div>
-        <div><dt>Hardware</dt><dd>Interaxon Muse 2 · BLE GATT · 12-bit ADC at 256 Hz</dd></div>
-        <div><dt>Languages</dt><dd>Rust · Python 3.11+ · JavaScript (ES6)</dd></div>
-        <div><dt>Runtime & storage</dt><dd>Tauri 2 · aiohttp · SQLite (sqlx) · Supabase (optional)</dd></div>
-        <div><dt>Tooling</dt><dd>Cargo · Vite 7 · TypeScript 5.8 · PyInstaller · GitHub Actions</dd></div>
-        <div><dt>Verification</dt><dd>30 Rust unit tests · 28 Python DSP tests · CI on every push</dd></div>
-      </dl>
+    <div class="vwrap reveal">
+      <table class="vtable">
+        <caption>Figures published on this page, with the code that produces them.</caption>
+        <thead>
+          <tr><th>Figure</th><th>Source</th><th>How it is established</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>256 Hz, 4 channels</td><td>hardware/muse.rs</td><td><code>sample_rate()</code> and the <code>Channel</code> enum</td></tr>
+          <tr><td>20-byte packet → 12 samples</td><td>hardware/muse.rs</td><td><code>parse_eeg_packet</code> — covered by two unit tests</td></tr>
+          <tr><td>(raw − 2048) × 0.48828125</td><td>hardware/muse.rs</td><td>the µV conversion applied to every ADC word</td></tr>
+          <tr><td>−3 dB at <span id="vt-lo">1.00</span> / <span id="vt-hi">44.98</span> Hz</td><td>dsp/filters.rs</td><td>measured on the designed cascade and asserted in a unit test</td></tr>
+          <tr><td>0.00 dB passband peak</td><td>dsp/filters.rs</td><td>single global gain; asserted in a unit test</td></tr>
+          <tr><td><span id="vt-50">−299</span> dB at 50 Hz</td><td>dsp/filters.rs</td><td>bandpass + dual notch, Q = 30 — from the certification script</td></tr>
+          <tr><td>513 PSD bins · 0.25 Hz</td><td>dsp/features.rs</td><td><code>welch_psd</code> with Hanning window and <code>nfft = 1024</code></td></tr>
+          <tr><td>IAF window 7–13 Hz</td><td>dsp/features.rs</td><td><code>find_iaf</code> searches that band for the PSD peak</td></tr>
+          <tr><td>Focus clamped to [0, 0.95]</td><td>dsp/features.rs</td><td><code>tbr_to_focus</code> maps a baseline Z-score</td></tr>
+          <tr><td>6 harmonics · 2.5 s death-lock</td><td>dsp/nlms.rs</td><td><code>DEATH_LOCK_THRESHOLD = 640</code> samples at 256 Hz</td></tr>
+          <tr><td>30 REST routes · 20 Hz SSE</td><td>production_server.py</td><td>route table; the stream sleeps 0.05 s per frame</td></tr>
+          <tr><td>4 SQLite tables</td><td>database/schema.rs</td><td>organizations · users · sessions · epochs</td></tr>
+          <tr><td>36 Rust tests</td><td>.github/workflows/ci.yml</td><td><code>cargo test</code> on every push — green</td></tr>
+          <tr><td>28 Python tests</td><td>.github/workflows/ci.yml</td><td><code>python -m unittest test_dsp</code> on every push — green</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </section>
 
-<section>
+<!-- ══ STACK ═══════════════════════════════════════════════════════ -->
+<section id="stack">
   <div class="wrap">
-    <div class="note">
-      <h3>Scope</h3>
+    <div class="sec-head reveal">
+      <span class="label label--amber">05 / Stack</span>
+      <h2>Three implementations, three reasons.</h2>
+      <p class="sub">The Rust build is the product. The Python server is the reference it was ported
+        from. The dashboard is deliberately dependency-free.</p>
+    </div>
+
+    <div class="cards reveal">
+      <div class="card">
+        <span class="k">Current</span>
+        <h3>V3 · Rust + Tauri 2</h3>
+        <p>The live pipeline. Native DSP and BLE behind a <code>tauri</code> desktop shell, with
+          <code>btleplug</code>, <code>rustfft</code>, <code>ndarray</code> and <code>sqlx</code>
+          over SQLite. This is where the unit tests live.</p>
+      </div>
+      <div class="card">
+        <span class="k">Reference</span>
+        <h3>V2.3 · Python + aiohttp</h3>
+        <p>The implementation the Rust modules were ported from, annotated line by line. An
+          <code>aiohttp</code> server with 30 REST routes, a 20 Hz SSE stream, Supabase persistence
+          and PDF reporting. Still the fastest path to iterate on DSP.</p>
+      </div>
+      <div class="card">
+        <span class="k">Interface</span>
+        <h3>Dashboard · vanilla ES6</h3>
+        <p>No framework. Chart.js, Tailwind and Three.js are vendored locally so the dashboard runs
+          with no network dependency. The build is a ~34 kB bundle with no framework runtime.</p>
+      </div>
+    </div>
+
+    <dl class="stack reveal">
+      <div><dt>Signal processing</dt><dd>Butterworth bandpass · dual notch · adaptive NLMS · Welch PSD · Savitzky–Golay</dd></div>
+      <div><dt>Hardware</dt><dd>Interaxon Muse 2 · BLE GATT · 12-bit ADC at 256 Hz</dd></div>
+      <div><dt>Languages</dt><dd>Rust · Python 3.11+ · JavaScript (ES6)</dd></div>
+      <div><dt>Runtime & storage</dt><dd>Tauri 2 · aiohttp · SQLite (sqlx) · Supabase (optional)</dd></div>
+      <div><dt>Tooling</dt><dd>Cargo · Vite 7 · TypeScript 5.8 · PyInstaller · GitHub Actions</dd></div>
+      <div><dt>Verification</dt><dd>36 Rust unit tests · 28 Python DSP tests · both suites in CI on every push</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ══ SCOPE ═══════════════════════════════════════════════════════ -->
+<section id="scope">
+  <div class="wrap">
+    <div class="note reveal">
+      <h3>Scope, stated plainly</h3>
       <p>
         FocusFlow is a <strong>research and engineering project</strong>. It is
         <strong>not a medical device</strong> and is not cleared, certified, or validated for
-        diagnosis, treatment, or clinical use. The focus metric is a research indicator built
-        from band power — not a medical assessment.
+        diagnosis, treatment, or clinical use. The focus metric is a research indicator built from
+        band power — not a medical assessment, and not a substitute for qualified care.
       </p>
     </div>
   </div>
 </section>
 
-<section>
+<!-- ══ EXPLORE ══════════════════════════════════════════════════════ -->
+<section id="explore">
   <div class="wrap">
-    <h2>Explore</h2>
-    <p class="sub">Every link below is open and verifiable.</p>
-    <div class="links">
-      <a class="linkcard" href="dashboard.html"><b>Dashboard UI</b><span>The therapeutic dashboard — live band power, focus trends and electrode diagnostics.</span></a>
-      <a class="linkcard" href="architecture.html"><b>Architecture</b><span>Interactive pipeline diagram, module map and the engineering decisions behind each stage.</span></a>
-      <a class="linkcard" href="https://github.com/chahat1709/focusflow"><b>Source on GitHub</b><span>Rust, Python and the vanilla-ES6 dashboard. 30 Rust tests, CI on every push.</span></a>
-      <a class="linkcard" href="https://github.com/chahat1709/focusflow#testing"><b>Test suite</b><span>What is actually covered, and how to run it locally.</span></a>
+    <div class="sec-head reveal">
+      <span class="label label--amber">06 / Explore</span>
+      <h2>Every link below is open and verifiable.</h2>
+    </div>
+    <div class="links reveal">
+      <a class="linkcard" href="dashboard.html"><b>Dashboard UI</b><span>The therapeutic dashboard — live band power, focus trends and electrode diagnostics.</span><span class="u">/dashboard.html</span></a>
+      <a class="linkcard" href="architecture.html"><b>Architecture</b><span>Interactive pipeline diagram, module map and the engineering decisions behind each stage.</span><span class="u">/architecture.html</span></a>
+      <a class="linkcard" href="https://github.com/chahat1709/focusflow"><b>Source on GitHub</b><span>Rust, Python and the vanilla-ES6 dashboard. 36 Rust tests and 28 Python tests, both green in CI.</span><span class="u">github.com/chahat1709/focusflow</span></a>
+      <a class="linkcard" href="https://github.com/chahat1709/focusflow#testing"><b>Test suite</b><span>What is actually covered, and how to run it locally.</span><span class="u">github.com/chahat1709/focusflow#testing</span></a>
     </div>
   </div>
 </section>
+
+</main>
 
 <footer>
   <div class="wrap">
@@ -324,5 +775,670 @@
   </div>
 </footer>
 
+<script>
+(function () {
+  'use strict';
+
+  var FS = 256;
+  var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(s) { return document.querySelector(s); }
+
+  /* ── deterministic noise ─────────────────────────────────────── */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var rnd = mulberry32(0x5eed1234);
+  function gauss() {
+    var u = 0, v = 0;
+    while (u === 0) u = rnd();
+    while (v === 0) v = rnd();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  /* ── FFT (iterative radix-2, in place) ───────────────────────── */
+  function fft(re, im) {
+    var n = re.length, i, j, bit, t, len, ang, wr, wi, cr, ci, k, u1, u2, v1, v2, ncr;
+    for (i = 1, j = 0; i < n; i++) {
+      bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        t = re[i]; re[i] = re[j]; re[j] = t;
+        t = im[i]; im[i] = im[j]; im[j] = t;
+      }
+    }
+    for (len = 2; len <= n; len <<= 1) {
+      ang = -2 * Math.PI / len;
+      wr = Math.cos(ang); wi = Math.sin(ang);
+      for (i = 0; i < n; i += len) {
+        cr = 1; ci = 0;
+        for (k = 0; k < len / 2; k++) {
+          u1 = re[i + k]; u2 = im[i + k];
+          v1 = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci;
+          v2 = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+          re[i + k] = u1 + v1; im[i + k] = u2 + v2;
+          re[i + k + len / 2] = u1 - v1; im[i + k + len / 2] = u2 - v2;
+          ncr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = ncr;
+        }
+      }
+    }
+  }
+
+  /* ── biquad: Direct Form II Transposed (mirrors Rust IirFilter) ─ */
+  function biquad(b, a) { return { b: b, a: a, s1: 0, s2: 0 }; }
+  function step(f, x) {
+    var y = f.b[0] * x + f.s1;
+    f.s1 = f.b[1] * x - f.a[1] * y + f.s2;
+    f.s2 = f.b[2] * x - f.a[2] * y;
+    return y;
+  }
+
+  /* ── Welch PSD (mirrors Rust welch_psd(data, fs, 1024)) ──────── */
+  function welchPsd(data, fs, nfft) {
+    var n = data.length;
+    if (!n) return { freqs: [], psd: [] };
+    var win = new Float64Array(n), winPow = 0, i;
+    for (i = 0; i < n; i++) {
+      win[i] = 0.5 * (1 - Math.cos(2 * Math.PI * i / (n - 1)));
+      winPow += win[i] * win[i];
+    }
+    var re = new Float64Array(nfft), im = new Float64Array(nfft);
+    for (i = 0; i < n && i < nfft; i++) re[i] = data[i] * win[i];
+    fft(re, im);
+    var nf = nfft / 2 + 1;
+    var scale = 2 / (fs * winPow + 1e-10);
+    var freqs = new Float64Array(nf), psd = new Float64Array(nf);
+    for (i = 0; i < nf; i++) {
+      freqs[i] = i * fs / nfft;
+      psd[i] = (re[i] * re[i] + im[i] * im[i]) * scale;
+    }
+    return { freqs: freqs, psd: psd };
+  }
+
+  /* ── feature helpers (mirror Rust features.rs / artifacts.rs) ── */
+  function bandPower(freqs, psd, lo, hi) {
+    var s = 0;
+    for (var i = 0; i < freqs.length; i++) if (freqs[i] >= lo && freqs[i] <= hi) s += psd[i];
+    return s;
+  }
+  function findIaf(freqs, psd) {
+    var maxP = 0, iaf = 10;
+    for (var i = 0; i < freqs.length; i++) {
+      if (freqs[i] >= 7 && freqs[i] <= 13 && psd[i] > maxP) { maxP = psd[i]; iaf = freqs[i]; }
+    }
+    return iaf;
+  }
+  function iafBands(iaf) {
+    return {
+      delta: [0.5, Math.max(iaf - 6, 2)],
+      theta: [Math.max(iaf - 6, 2), iaf - 2],
+      alpha: [iaf - 2, iaf + 2],
+      beta: [iaf + 2, 30],
+      gamma: [30, 50]
+    };
+  }
+  function detectEmg(freqs, psd) {
+    var emg = 0, nE = 0, bh = 0, nB = 0;
+    for (var i = 0; i < freqs.length; i++) {
+      if (freqs[i] >= 40 && freqs[i] <= 100) { emg += psd[i]; nE++; }
+      if (freqs[i] >= 20 && freqs[i] <= 30) { bh += psd[i]; nB++; }
+    }
+    if (!nE || !nB) return { detected: false, avgEmg: 0, avgBeta: 0 };
+    var avgEmg = emg / nE, avgBeta = bh / nB;
+    return {
+      detected: (avgEmg > 1.5 && avgBeta > avgEmg * 0.6) ? true : avgEmg > 2.5,
+      avgEmg: avgEmg, avgBeta: avgBeta
+    };
+  }
+  function antennaCheck(freqs, psd) {
+    var total = 0, pl = 0;
+    for (var i = 0; i < freqs.length; i++) {
+      total += psd[i];
+      var f = freqs[i];
+      if ((f >= 48 && f <= 52) || (f >= 58 && f <= 62)) pl += psd[i];
+    }
+    if (total < 1e-10) return true;
+    return (pl / (total + 1e-10)) > 0.60;
+  }
+  function computeTbr(theta, beta, emg) {
+    if (emg) return 0;
+    return beta > 0.001 ? theta / beta : 0;
+  }
+  function tbrToFocus(tbr, mean, std) {
+    if (std < 0.001) return 0;
+    var z = (tbr - mean) / std;
+    return Math.min(0.95, Math.max(0, (z + 2) / 8));
+  }
+
+  /* ── canvas helper ───────────────────────────────────────────── */
+  function fitCanvas(c) {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = c.getBoundingClientRect();
+    var w = Math.max(240, Math.floor(rect.width));
+    var h = Math.max(160, Math.floor(rect.height));
+    if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+    var g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    return { g: g, w: w, h: h };
+  }
+  function grid(g, w, h, padL, padT, padR, padB, cols, rows, colEvery) {
+    g.save();
+    g.strokeStyle = 'rgba(255,255,255,.045)'; g.lineWidth = 1;
+    for (var i = 0; i <= cols; i++) {
+      var x = Math.round(padL + (w - padL - padR) * i / cols) + .5;
+      g.beginPath(); g.moveTo(x, padT); g.lineTo(x, h - padB); g.stroke();
+    }
+    for (var j = 0; j <= rows; j++) {
+      var y = Math.round(padT + (h - padT - padB) * j / rows) + .5;
+      g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR, y); g.stroke();
+    }
+    g.restore();
+  }
+
+  /* ── measured response chart ─────────────────────────────────── */
+  function drawResponse(D) {
+    var c = $('#response'), f = fitCanvas(c), g = f.g, w = f.w, h = f.h;
+    var padL = 52, padR = 18, padT = 18, padB = 32;
+    var FMAX = 70, DMAX = 3, DMIN = -60;
+    var X = function (fr) { return padL + fr / FMAX * (w - padL - padR); };
+    var Y = function (db) { return padT + (DMAX - db) / (DMAX - DMIN) * (h - padT - padB); };
+
+    grid(g, w, h, padL, padT, padR, padB, 14, 6);
+
+    // dB labels
+    g.save();
+    g.fillStyle = '#6b818c'; g.font = '10px "JetBrains Mono",monospace'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (var db = DMAX; db >= DMIN; db -= 10) {
+      var yy = Math.round(Y(db)) + .5;
+      g.strokeStyle = db === 0 ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.045)';
+      g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - padR, yy); g.stroke();
+      g.fillText(db + '', padL - 7, yy);
+    }
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    for (var fr = 0; fr <= FMAX; fr += 10) {
+      g.fillStyle = '#6b818c';
+      g.fillText(fr + '', X(fr), h - padB + 7);
+    }
+    g.fillStyle = '#4d626c';
+    g.textAlign = 'left';
+    g.fillText('Hz', w - padR - 4, h - padB + 7);
+    g.textAlign = 'right';
+    g.fillText('dB', padL - 7, padT - 7);
+    g.restore();
+
+    function curve(arr, color, width, dash) {
+      g.save();
+      g.strokeStyle = color; g.lineWidth = width; g.lineJoin = 'round'; g.lineCap = 'round';
+      if (dash) g.setLineDash(dash);
+      g.beginPath();
+      var started = false;
+      for (var i = 0; i < D.frequencies.length; i++) {
+        var fq = D.frequencies[i];
+        if (fq > FMAX) break;
+        var v = Math.max(DMIN, Math.min(DMAX, arr[i]));
+        var px = X(fq), py = Y(v);
+        if (!started) { g.moveTo(px, py); started = true; } else { g.lineTo(px, py); }
+      }
+      g.stroke(); g.restore();
+    }
+
+    // full chain (bandpass + dual notch), clipped at the floor
+    curve(D.full_chain_db, '#5ad4e0', 1.6);
+    // bandpass alone
+    curve(D.bandpass_db, '#ffb648', 2);
+
+    // band shading
+    g.save();
+    g.fillStyle = 'rgba(255,255,255,.028)';
+    g.fillRect(X(4), padT, X(8) - X(4), h - padT - padB);
+    g.fillRect(X(8), padT, X(13) - X(8), h - padT - padB);
+    g.fillRect(X(13), padT, X(30) - X(13), h - padT - padB);
+    g.restore();
+
+    // −3 dB markers
+    var lo = D.bandpass_minus3db.low_hz, hi = D.bandpass_minus3db.high_hz;
+    g.save();
+    g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,182,72,.65)'; g.lineWidth = 1;
+    [lo, hi].forEach(function (v) {
+      var px = Math.round(X(v)) + .5;
+      g.beginPath(); g.moveTo(px, padT); g.lineTo(px, h - padB); g.stroke();
+    });
+    g.setLineDash([]);
+    g.fillStyle = '#ffb648'; g.font = '10px "JetBrains Mono",monospace';
+    g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('−3 dB', X(lo) + 4, padT + 2);
+    g.textAlign = 'right';
+    g.fillText('−3 dB', X(hi) - 4, padT + 2);
+    g.restore();
+
+    // notch callouts
+    g.save();
+    g.fillStyle = '#5ad4e0'; g.font = '10px "JetBrains Mono",monospace';
+    g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.fillText('50 Hz', X(50), h - padB - 4);
+    g.fillText('60 Hz', X(60), h - padB - 4);
+    g.restore();
+
+    // legend
+    g.save();
+    g.font = '10px "Martian Mono",monospace'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffb648'; g.textAlign = 'left';
+    g.fillRect(padL + 2, h - padB - 30, 14, 2);
+    g.fillStyle = '#9db1bb';
+    g.fillText('bandpass', padL + 21, h - padB - 29);
+    g.fillStyle = '#5ad4e0'; g.fillRect(padL + 96, h - padB - 30, 14, 2);
+    g.fillStyle = '#9db1bb';
+    g.fillText('+ dual notch', padL + 115, h - padB - 29);
+    g.restore();
+
+    $('#resp-note').textContent = 'measured · ' + D.sections.length + ' biquad sections';
+    $('#resp-lo').textContent = lo.toFixed(2) + ' Hz';
+    $('#resp-hi').textContent = hi.toFixed(2) + ' Hz';
+    $('#resp-peak').textContent = D.bandpass_peak_db.toFixed(2) + ' dB';
+    $('#resp-50').textContent = D.full_chain_db[Math.round(50 / 0.25)].toFixed(1) + ' dB';
+    $('#resp-60').textContent = D.full_chain_db[Math.round(60 / 0.25)].toFixed(1) + ' dB';
+
+    $('#vt-lo').textContent = lo.toFixed(2);
+    $('#vt-hi').textContent = hi.toFixed(2);
+    $('#vt-50').textContent = D.full_chain_db[Math.round(50 / 0.25)].toFixed(0);
+  }
+
+  /* ── the bench ───────────────────────────────────────────────── */
+  var CHUNK = 256;                       // matches the Rust/Python analysis cadence
+  var B = {
+    ready: false, running: false,
+    alphaHz: 10, mains: 24, clench: false,
+    t: 0, sections: null, notch50: null, notch60: null,
+    win: new Float64Array(1024), winIdx: 0, winFilled: 0,     // post-notch
+    winBp: new Float64Array(1024), bpIdx: 0, bpFilled: 0,     // pre-notch
+    chunk: [],
+    traceRaw: new Float32Array(512), traceFilt: new Float32Array(512),
+    base: { samples: [], mean: 1.5, std: 0.5, calibrated: false },
+    freqs: null, psd: null, iaf: 10, last: null
+  };
+
+  /* Console handle: focusflow.step(1024) advances the bench by one second of
+     synthetic EEG, focusflow.state exposes the live DSP state. */
+  window.focusflow = {
+    state: B,
+    step: function (n) {
+      n = n || CHUNK;
+      for (var i = 0; i < n; i++) pushSample(synth(B.t));
+      drawTrace();
+      drawSpectrum();
+      return B.last;
+    }
+  };
+
+  function synth(t) {
+    var a = B.alphaHz;
+    var v = 12 * Math.sin(2 * Math.PI * a * t / FS + 0.7)
+          + 8 * Math.sin(2 * Math.PI * 6 * t / FS)
+          + 4 * Math.sin(2 * Math.PI * 20 * t / FS + 1.3)
+          + B.mains * Math.sin(2 * Math.PI * 50 * t / FS)
+          + B.mains * 0.32 * Math.sin(2 * Math.PI * 60 * t / FS + 2.1)
+          + 3 * Math.sin(2 * Math.PI * 0.3 * t / FS)
+          + 6 * gauss();
+    if (B.clench) {
+      // Jaw clench: broadband muscle (40–100 Hz) with a 20–30 Hz bleed into
+      // the beta band. Real clench EMG runs ~100–300 µV peak.
+      var burst = ((t % 512) < 160) ? 1 : 0;
+      v += burst * (120 * gauss() + 40 * Math.sin(2 * Math.PI * 24 * t / FS));
+    }
+    return v;
+  }
+
+  /* de-mean → z-score clip → bandpass → dual notch, once per 256-sample
+     chunk — the same block order production_server.py uses. */
+  function processChunk() {
+    var d = B.chunk, n = d.length, i, k;
+    var startId = B.t - n;
+
+    // 1. de-mean
+    var mean = 0;
+    for (i = 0; i < n; i++) mean += d[i];
+    mean /= n;
+    for (i = 0; i < n; i++) d[i] -= mean;
+
+    // 2. z-score clip at 5σ — outliers replaced by the channel median
+    var sorted = d.slice().sort(function (a, b) { return a - b; });
+    var median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+    var vsum = 0;
+    for (i = 0; i < n; i++) { var q = d[i] - mean; vsum += q * q; }
+    var sd = Math.sqrt(vsum / n);
+    if (sd >= 0.01) {
+      for (i = 0; i < n; i++) {
+        if (Math.abs((d[i] - median) / sd) > 5) d[i] = median;
+      }
+    }
+
+    // 3. bandpass (four biquads)  →  4. dual notch (50 Hz + 60 Hz)
+    for (i = 0; i < n; i++) {
+      var x = d[i];
+      for (k = 0; k < B.sections.length; k++) x = step(B.sections[k], x);
+      B.winBp[B.bpIdx] = x;
+      B.bpIdx = (B.bpIdx + 1) % 1024;
+      if (B.bpFilled < 1024) B.bpFilled++;
+      x = step(B.notch50, x);
+      x = step(B.notch60, x);
+      B.win[B.winIdx] = x;
+      B.winIdx = (B.winIdx + 1) % 1024;
+      if (B.winFilled < 1024) B.winFilled++;
+      B.traceFilt[(startId + i) % 512] = x;
+    }
+    B.chunk = [];
+    analyse();
+  }
+
+  function pushSample(raw) {
+    B.chunk.push(raw);
+    B.traceRaw[B.t % 512] = raw;
+    B.t++;
+    if (B.chunk.length >= CHUNK) processChunk();
+  }
+
+  /* read a circular buffer back in chronological order */
+  function chronological(buf, idx, filled) {
+    var n = Math.min(filled, buf.length);
+    var out = new Float64Array(n);
+    var start = (idx - n + buf.length * 2) % buf.length;
+    for (var i = 0; i < n; i++) out[i] = buf[(start + i) % buf.length];
+    return out;
+  }
+
+  function analyse() {
+    if (B.winFilled < 256) return;          // Rust waits for 256 samples too
+    var r = welchPsd(chronological(B.win, B.winIdx, B.winFilled), FS, 1024);
+    B.freqs = r.freqs; B.psd = r.psd;
+
+    // The antenna check runs on the PRE-notch spectrum: an electrode that has
+    // lifted off is invisible once the mains have been notched away.
+    var rb = welchPsd(chronological(B.winBp, B.bpIdx, B.bpFilled), FS, 1024);
+    var antenna = antennaCheck(rb.freqs, rb.psd);
+
+    var iaf = findIaf(r.freqs, B.psd);
+    B.iaf = iaf;
+    var bands = iafBands(iaf);
+    var d = bandPower(B.freqs, B.psd, bands.delta[0], bands.delta[1]);
+    var th = bandPower(B.freqs, B.psd, bands.theta[0], bands.theta[1]);
+    var al = bandPower(B.freqs, B.psd, bands.alpha[0], bands.alpha[1]);
+    var be = bandPower(B.freqs, B.psd, bands.beta[0], bands.beta[1]);
+    var ga = bandPower(B.freqs, B.psd, bands.gamma[0], bands.gamma[1]);
+    var total = d + th + al + be + ga + 1e-10;
+
+    var emg = detectEmg(B.freqs, B.psd);
+    var tbr = computeTbr(th, be, emg.detected);
+
+    // baseline: 30 observations, exactly as BaselineState::observe
+    if (!B.base.calibrated && tbr > 0) {
+      B.base.samples.push(tbr);
+      if (B.base.samples.length >= 30) {
+        var n = B.base.samples.length, s = 0, i2;
+        for (i2 = 0; i2 < n; i2++) s += B.base.samples[i2];
+        B.base.mean = s / n;
+        var vsum2 = 0;
+        for (i2 = 0; i2 < n; i2++) { var dv = B.base.samples[i2] - B.base.mean; vsum2 += dv * dv; }
+        B.base.std = Math.max(Math.sqrt(vsum2 / n), 0.01);
+        B.base.calibrated = true;
+      }
+    }
+    var focus = tbrToFocus(tbr, B.base.mean, B.base.std);
+
+    var mind = !antenna ? 'Neutral'
+      : (be > al && be > th) ? 'Active'
+      : (al > be && al > th) ? 'Calm' : 'Neutral';
+
+    B.last = {
+      focus: focus, tbr: tbr, mind: mind, emg: emg.detected, antenna: antenna,
+      bands: { theta: th / total, alpha: al / total, beta: be / total, gamma: ga / total }
+    };
+    paintReadout();
+  }
+
+  function paintReadout() {
+    var L = B.last;
+    if (!L) return;
+    $('#ro-focus').textContent = L.focus.toFixed(2);
+    $('#ro-tbr').textContent = L.tbr.toFixed(2);
+    $('#ro-mind').textContent = L.mind;
+    $('#ro-base').textContent = B.base.calibrated ? 'calibrated' : B.base.samples.length + '/30';
+    var emg = $('#ro-emg'), hb = $('#ro-hb');
+    emg.textContent = L.emg ? 'EMG' : 'clear';
+    emg.className = L.emg ? 'bad' : 'good';
+    hb.textContent = L.antenna ? 'antenna' : 'on head';
+    hb.className = L.antenna ? 'bad' : 'good';
+    $('#ft-iaf').textContent = 'IAF ' + B.iaf.toFixed(2) + ' Hz';
+
+    var m = [['theta', L.bands.theta], ['alpha', L.bands.alpha], ['beta', L.bands.beta], ['gamma', L.bands.gamma]];
+    m.forEach(function (p) {
+      var pct = p[1] * 100;
+      $('#m-' + p[0]).style.width = Math.min(100, pct).toFixed(1) + '%';
+      $('#v-' + p[0]).textContent = pct.toFixed(1) + '%';
+      $('#ft-' + p[0]).textContent = pct.toFixed(1) + '%';
+    });
+  }
+
+  /* ── trace rendering ─────────────────────────────────────────── */
+  function drawTrace() {
+    var c = $('#trace'), f = fitCanvas(c), g = f.g, w = f.w, h = f.h;
+    var mid = h / 2;
+    grid(g, w, h, 8, 8, 8, 8, 8, 4);
+    g.save();
+    g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, Math.round(mid) + .5); g.lineTo(w, Math.round(mid) + .5); g.stroke();
+    g.restore();
+
+    var n = 512;
+    var peak = 6;
+    for (var i = 0; i < n; i++) {
+      peak = Math.max(peak, Math.abs(B.traceRaw[i]), Math.abs(B.traceFilt[i]));
+    }
+    var scale = (h / 2 - 12) / peak;
+
+    function line(arr, color, width) {
+      g.save();
+      g.strokeStyle = color; g.lineWidth = width; g.lineJoin = 'round'; g.lineCap = 'round';
+      g.beginPath();
+      for (var i = 0; i < n; i++) {
+        var idx = (B.t + i) % n;
+        var x = 8 + (w - 16) * i / (n - 1);
+        var y = mid - arr[idx] * scale;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke(); g.restore();
+    }
+    line(B.traceRaw, 'rgba(90,212,224,.42)', 1);
+    line(B.traceFilt, '#ffb648', 1.7);
+
+    g.save();
+    g.fillStyle = '#6b818c'; g.font = '10px "JetBrains Mono",monospace'; g.textBaseline = 'top';
+    g.fillText('±' + peak.toFixed(0) + ' µV', 10, 8);
+    g.textAlign = 'right';
+    g.fillText('2 s window', w - 10, 8);
+    g.restore();
+
+    var rf = 0, ff = 0;
+    for (var k = 0; k < n; k++) { rf = Math.max(rf, Math.abs(B.traceRaw[k])); ff = Math.max(ff, Math.abs(B.traceFilt[k])); }
+    $('#ft-raw').textContent = rf.toFixed(1) + ' µV pk';
+    $('#ft-filt').textContent = ff.toFixed(1) + ' µV pk';
+    $('#ft-span').textContent = (n / FS).toFixed(2) + ' s';
+  }
+
+  /* ── spectrum rendering ──────────────────────────────────────── */
+  function drawSpectrum() {
+    var c = $('#spectrum'), f = fitCanvas(c), g = f.g, w = f.w, h = f.h;
+    var padL = 8, padR = 8, padT = 10, padB = 20;
+    var FMAX = 60;
+    var X = function (fr) { return padL + fr / FMAX * (w - padL - padR); };
+    var Y = function (db) { return padT + (-db) / 60 * (h - padT - padB); };
+
+    grid(g, w, h, padL, padT, padR, padB, 12, 4);
+
+    if (!B.psd) {
+      g.save();
+      g.fillStyle = '#4d626c'; g.font = '10px "Martian Mono",monospace'; g.textAlign = 'center';
+      g.fillText('ACQUIRING…', w / 2, h / 2);
+      g.restore();
+      return;
+    }
+
+    var peak = 0;
+    for (var i = 0; i < B.psd.length; i++) {
+      if (B.freqs[i] <= FMAX && B.psd[i] > peak) peak = B.psd[i];
+    }
+    var db = new Float64Array(B.psd.length);
+    for (var j = 0; j < B.psd.length; j++) {
+      db[j] = 10 * Math.log10(B.psd[j] / (peak || 1) + 1e-30);
+    }
+
+    // band shading
+    var bands = iafBands(B.iaf);
+    g.save();
+    var cols = [['rgba(255,182,72,.055)', bands.theta], ['rgba(90,212,224,.075)', bands.alpha], ['rgba(126,226,168,.045)', bands.beta]];
+    cols.forEach(function (cdef) {
+      var lo = Math.max(0, cdef[1][0]), hi = Math.min(FMAX, cdef[1][1]);
+      if (hi > lo) {
+        g.fillStyle = cdef[0];
+        g.fillRect(X(lo), padT, X(hi) - X(lo), h - padT - padB);
+      }
+    });
+    g.restore();
+
+    // filled curve
+    g.save();
+    var grad = g.createLinearGradient(0, padT, 0, h - padB);
+    grad.addColorStop(0, 'rgba(255,182,72,.34)');
+    grad.addColorStop(1, 'rgba(255,182,72,.02)');
+    g.beginPath();
+    g.moveTo(X(0), h - padB);
+    for (var k = 0; k < B.freqs.length; k++) {
+      if (B.freqs[k] > FMAX) break;
+      var v = Math.max(-60, Math.min(0, db[k]));
+      g.lineTo(X(B.freqs[k]), Y(v));
+    }
+    g.lineTo(X(FMAX), h - padB);
+    g.closePath();
+    g.fillStyle = grad; g.fill();
+    g.strokeStyle = '#ffb648'; g.lineWidth = 1.5; g.lineJoin = 'round';
+    g.beginPath();
+    var first = true;
+    for (var m = 0; m < B.freqs.length; m++) {
+      if (B.freqs[m] > FMAX) break;
+      var vv = Math.max(-60, Math.min(0, db[m]));
+      if (first) { g.moveTo(X(B.freqs[m]), Y(vv)); first = false; } else { g.lineTo(X(B.freqs[m]), Y(vv)); }
+    }
+    g.stroke();
+    g.restore();
+
+    // IAF marker
+    g.save();
+    g.setLineDash([3, 3]); g.strokeStyle = 'rgba(90,212,224,.85)'; g.lineWidth = 1;
+    var px = Math.round(X(B.iaf)) + .5;
+    g.beginPath(); g.moveTo(px, padT); g.lineTo(px, h - padB); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = '#5ad4e0'; g.font = '9.5px "JetBrains Mono",monospace'; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillText('IAF ' + B.iaf.toFixed(2), px, padT + 2);
+    g.restore();
+
+    // axis
+    g.save();
+    g.fillStyle = '#6b818c'; g.font = '10px "JetBrains Mono",monospace'; g.textAlign = 'center'; g.textBaseline = 'top';
+    for (var fr = 0; fr <= FMAX; fr += 10) g.fillText(fr + '', X(fr), h - padB + 5);
+    g.textAlign = 'right';
+    g.fillText('0 dB re. peak', w - padR - 4, padT + 2);
+    g.restore();
+  }
+
+  /* ── main loop ───────────────────────────────────────────────── */
+  function frame() {
+    if (B.running && B.ready) {
+      var perFrame = 24;                 // ≈5.6× real time
+      for (var i = 0; i < perFrame; i++) pushSample(synth(B.t));
+      drawTrace();
+      drawSpectrum();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ── wiring ──────────────────────────────────────────────────── */
+  function setRunning(on) {
+    B.running = on;
+    var btn = $('#run');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? '❚❚ Stop bench' : '▶ Run bench';
+  }
+
+  $('#run').addEventListener('click', function () { setRunning(!B.running); });
+  $('#clench').addEventListener('click', function () {
+    B.clench = !B.clench;
+    this.setAttribute('aria-pressed', B.clench ? 'true' : 'false');
+    this.textContent = B.clench ? 'Jaw clench ●' : 'Jaw clench';
+  });
+  $('#s-alpha').addEventListener('input', function () {
+    B.alphaHz = parseFloat(this.value);
+    $('#v-alpha-hz').textContent = B.alphaHz.toFixed(2) + ' Hz';
+  });
+  $('#s-mains').addEventListener('input', function () {
+    B.mains = parseFloat(this.value);
+    $('#v-mains').textContent = B.mains.toFixed(0) + ' µV';
+  });
+
+  window.addEventListener('resize', function () {
+    if (B.ready) { drawTrace(); drawSpectrum(); }
+    if (window.__ffData) drawResponse(window.__ffData);
+  });
+
+  /* reveal on scroll, with a safety net so nothing can stay hidden */
+  var reveals = document.querySelectorAll('.reveal');
+  function revealAll() { for (var i = 0; i < reveals.length; i++) reveals[i].classList.add('in'); }
+  if ('IntersectionObserver' in window && !REDUCED) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -6% 0px' });
+    reveals.forEach(function (el) { io.observe(el); });
+    window.setTimeout(revealAll, 3500);
+  } else {
+    revealAll();
+  }
+
+  /* load the certified measurement file */
+  fetch('assets/filter_response.json')
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (D) {
+      window.__ffData = D;
+      drawResponse(D);
+      B.sections = D.sections.map(function (s) { return biquad(s.b, s.a); });
+      B.notch50 = biquad(D.notch50.b, D.notch50.a);
+      B.notch60 = biquad(D.notch60.b, D.notch60.a);
+      B.ready = true;
+
+      // Spin up the pipeline so the bench is populated the moment it opens:
+      // 32 chunks = the 30 observations the Rust baseline needs to calibrate.
+      for (var w = 0; w < 32 * CHUNK; w++) pushSample(synth(B.t));
+      analyse();
+      drawTrace();
+      drawSpectrum();
+
+      if (!REDUCED) setRunning(true);
+      else $('#run').textContent = '▶ Run bench';
+    })
+    .catch(function (err) {
+      $('#resp-note').textContent = 'measurement file unavailable';
+      $('#run').disabled = true;
+      $('#run').textContent = 'measurement unavailable';
+      console.error('[focusflow] filter_response.json:', err);
+    });
+
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>

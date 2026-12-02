@@ -34,7 +34,7 @@ FocusFlow_V3/
 
 | Module | Responsibility |
 |---|---|
-| `dsp/filters.rs` | Z-score clip, de-mean, Butterworth bandpass (2× cascaded biquads = 4th order, 1–45 Hz), IIR notch, dual 50/60 Hz notch |
+| `dsp/filters.rs` | Z-score clip, de-mean, Butterworth bandpass (4× cascaded biquads = 4th order, 1–45 Hz, designed via analog-prototype → bandpass pole transform → bilinear transform and verified against `scipy.signal.butter`), IIR notch, dual 50/60 Hz notch |
 | `dsp/nlms.rs` | Adaptive NLMS powerline rejection — 6 harmonics, persistent state across chunks, derivative-gate freeze, 2.5 s death-lock timeout |
 | `dsp/features.rs` | Welch PSD (Hanning, nfft=1024 → 0.25 Hz), band power, IAF detection, Theta/Beta ratio, baseline-normalized focus score |
 | `dsp/artifacts.rs` | EMG detection, blink detection, mains/antenna artifact check, IMU motion mask |
